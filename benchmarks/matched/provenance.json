@@ -1,0 +1,98 @@
+{
+  "controls/matched.cjs": {
+    "historicalOrigin": "original P1 checked JS control",
+    "originalBytes": 1749,
+    "originalSHA256": "78c06b14d22fc6b95d34d9080dc0f8c0edd47868636ee57daddccc9a10c0716b",
+    "transformation": "Removed unused historical WASM modes and fs/path imports; retained js(s,n), direct js adapter and original case/run loops unchanged."
+  },
+  "controls/matched.rs": {
+    "bytes": 1713,
+    "historicalOrigin": "original P1 checked Rust control",
+    "originalSHA256": "6240e215acc16f893fe8d8ef8f180a660e492dc5c4dd1687419f59dc1723fe21",
+    "transformation": "none (byte-identical)"
+  },
+  "controls/polled.c": {
+    "bytes": 585,
+    "historicalOrigin": "original S1 active-poll control",
+    "originalSHA256": "169f8bfd252a910cbd246eb48106b9178d36f1d92efbda38f9e5a9d4097f5469",
+    "transformation": "none (byte-identical)"
+  },
+  "controls/polled.js": {
+    "bytes": 1013,
+    "historicalOrigin": "original S1 active-poll control",
+    "originalSHA256": "cacbd2b3a2fbeb3748dedb7dc02c010ae93210254cd2dcbe991568d8d65dd5a0",
+    "transformation": "none (byte-identical)"
+  },
+  "controls/polled.rs": {
+    "bytes": 1886,
+    "historicalOrigin": "original S1 active-poll control",
+    "originalSHA256": "19dea17f8b4639f1c85912e6faaca10551c4def0ef0c86b20922bf166141fea5",
+    "transformation": "none (byte-identical)"
+  },
+  "raw/benchmark-canonical.json": {
+    "bytes": 57467,
+    "historicalOrigin": "historical canonical S1 measurement, 2026-12-27",
+    "originalSHA256": "0a3bde2c22a0cff16d674577d2e50f39fafab140d094a98f276b28527090258e",
+    "transformation": "none (byte-identical)"
+  },
+  "raw/confirm-canonical.json": {
+    "bytes": 136333,
+    "historicalOrigin": "historical canonical S1 measurement, 2026-12-27",
+    "originalSHA256": "e0d7624c8c12d3a9cbe32d622807d5416d043579a8b1d31612b317bf9e8bff91",
+    "transformation": "none (byte-identical)"
+  },
+  "raw/polled-canonical.json": {
+    "bytes": 13405,
+    "historicalOrigin": "historical canonical S1 measurement, 2026-12-27",
+    "originalSHA256": "2b03d2db8746a784087bfeb525ba82c520a6350f597f2c8ab9d5a9c2d8772ce1",
+    "transformation": "none (byte-identical)"
+  },
+  "raw/reference-checksums.json": {
+    "bytes": 3097,
+    "historicalOrigin": "prior independent reference checksum table",
+    "originalSHA256": "2f6e9e3ce409a1ee8a66796d60bbb237ea626af31aea19650cd4b09cddb49dbe",
+    "transformation": "none (byte-identical)"
+  },
+  "src/work0.vibe": {
+    "bytes": 209,
+    "historicalOrigin": "prior language benchmark workload",
+    "originalSHA256": "1eb2fbdbd836a0a78cd359a8b6458e3d70465d2f3eb2f4b0ee71978751b0e9c2",
+    "transformation": "none (byte-identical)"
+  },
+  "src/work1.vibe": {
+    "bytes": 280,
+    "historicalOrigin": "prior language benchmark workload",
+    "originalSHA256": "cd2a479270076ba95aadeeafa9221fda91b4e59fbf9e26e52a929cba4c70864d",
+    "transformation": "none (byte-identical)"
+  },
+  "src/work2.vibe": {
+    "bytes": 269,
+    "historicalOrigin": "prior language benchmark workload",
+    "originalSHA256": "863935e71d32d22f94586a46f655d7641592a66698eec6974d759c4f4f098fc5",
+    "transformation": "none (byte-identical)"
+  },
+  "src/work4.vibe": {
+    "bytes": 562,
+    "historicalOrigin": "prior language benchmark workload",
+    "originalSHA256": "4b85c5242b5c39036588c694a9aad32e274616030fbd593c237fc8f65f6e7a1d",
+    "transformation": "none (byte-identical)"
+  },
+  "src/work5.vibe": {
+    "bytes": 401,
+    "historicalOrigin": "prior language benchmark workload",
+    "originalSHA256": "8c60a059f974e954ad377a0398a19ce212a5d13fd55af2b59133cc24c5ac7476",
+    "transformation": "none (byte-identical)"
+  },
+  "src/work6.vibe": {
+    "bytes": 403,
+    "historicalOrigin": "prior language benchmark workload",
+    "originalSHA256": "568adf2df15289fb04c723bf5d892ab74c138584ed737558947257298d514e3a",
+    "transformation": "none (byte-identical)"
+  },
+  "src/work7.vibe": {
+    "bytes": 281,
+    "historicalOrigin": "prior language benchmark workload",
+    "originalSHA256": "8f7fcb9c10c870ba0b257ac755808f790b916bd215c84a07defe38c0e8e89dbe",
+    "transformation": "none (byte-identical)"
+  }
+}

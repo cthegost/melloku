@@ -1,0 +1,14 @@
+// Greatest common divisor of 252 and 105 (Euclid's algorithm).
+fn gcd(a: int, b: int): int {
+  while (b != 0) {
+    let remainder = a % b;
+    a = b;
+    b = remainder;
+  }
+  return a;
+}
+
+fn main(): int {
+  print(gcd(252, 105));
+  return 0;
+}

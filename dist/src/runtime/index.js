@@ -1,0 +1,143 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.run = run;
+const limits_1 = require("./limits");
+const compiler_1 = require("../compiler");
+class Scope {
+    parent;
+    values = new Map();
+    constructor(parent) {
+        this.parent = parent;
+    }
+    define(name, value, loc) { if (this.values.has(name))
+        throw new compiler_1.VibeError(loc, `Duplicate variable '${name}'`); this.values.set(name, value); }
+    get(name, loc) { if (this.values.has(name))
+        return this.values.get(name); if (this.parent)
+        return this.parent.get(name, loc); throw new compiler_1.VibeError(loc, `Unknown variable '${name}'`); }
+    set(name, value, loc) { if (this.values.has(name))
+        this.values.set(name, value);
+    else if (this.parent)
+        this.parent.set(name, value, loc);
+    else
+        throw new compiler_1.VibeError(loc, `Unknown variable '${name}'`); }
+}
+function run(program, natives, options) {
+    const budget = new limits_1.ExecutionBudget(options);
+    const funcs = new Map();
+    for (const fn of program.functions) {
+        if (funcs.has(fn.name) || natives.has(fn.name))
+            throw new compiler_1.VibeError(fn.loc, `Duplicate function '${fn.name}'`);
+        const seen = new Set();
+        for (const p of fn.params) {
+            if (seen.has(p.name))
+                throw new compiler_1.VibeError(fn.loc, `Duplicate parameter '${p.name}'`);
+            seen.add(p.name);
+        }
+        funcs.set(fn.name, fn);
+    }
+    const fallback = { file: '<input>', line: 1, column: 1 };
+    let depth = 0;
+    function call(name, args, loc) { const native = natives.get(name); if (native) {
+        budget.check(loc);
+        const v = native(args, loc, budget);
+        budget.check(loc);
+        return v;
+    } if (depth >= limits_1.MAX_CALL_DEPTH)
+        throw new compiler_1.VibeError(loc, 'Call depth limit exceeded'); depth++; try {
+        return invoke(name, args, loc);
+    }
+    finally {
+        depth--;
+    } }
+    function invoke(name, args, loc) { const fn = funcs.get(name); if (!fn)
+        throw new compiler_1.VibeError(loc, `Unknown function '${name}'`); if (fn.params.length !== args.length)
+        throw new compiler_1.VibeError(loc, `Function '${name}' expects ${fn.params.length} arguments, got ${args.length}`); const scope = new Scope(); fn.params.forEach((p, i) => scope.define(p.name, args[i], p.loc)); const result = block(fn.body, scope); if (!result)
+        throw new compiler_1.VibeError(fn.loc, `Function '${name}' ended without return`); return result.value; }
+    function num(v, loc) { if (typeof v !== 'number')
+        throw new compiler_1.VibeError(loc, 'Expected integer'); return v; }
+    function bool(v, loc) { if (typeof v !== 'boolean')
+        throw new compiler_1.VibeError(loc, 'Expected boolean'); return v; }
+    function checked(v, loc) { if (!Number.isSafeInteger(v))
+        throw new compiler_1.VibeError(loc, 'Integer overflow'); return Object.is(v, -0) ? 0 : v; }
+    function evalExpr(e, s) {
+        switch (e.kind) {
+            case 'literal': return e.value;
+            case 'var': return s.get(e.name, e.loc);
+            case 'call': return call(e.name, e.args.map(a => evalExpr(a, s)), e.loc);
+            case 'unary': {
+                const v = evalExpr(e.value, s);
+                return e.op === '!' ? !bool(v, e.loc) : checked(-num(v, e.loc), e.loc);
+            }
+            case 'binary': {
+                const a = evalExpr(e.left, s);
+                if (e.op === '&&')
+                    return bool(a, e.loc) && bool(evalExpr(e.right, s), e.loc);
+                if (e.op === '||')
+                    return bool(a, e.loc) || bool(evalExpr(e.right, s), e.loc);
+                const b = evalExpr(e.right, s);
+                if (e.op === '==' || e.op === '!=') {
+                    if (typeof a !== typeof b)
+                        throw new compiler_1.VibeError(e.loc, 'Equality operands must have the same type');
+                    return e.op === '==' ? a === b : a !== b;
+                }
+                if (e.op === '+' && typeof a === 'string' && typeof b === 'string')
+                    return budget.concat(a, b, e.loc);
+                const x = num(a, e.loc), y = num(b, e.loc);
+                switch (e.op) {
+                    case '+': return checked(x + y, e.loc);
+                    case '-': return checked(x - y, e.loc);
+                    case '*': return checked(x * y, e.loc);
+                    case '/':
+                        if (y === 0)
+                            throw new compiler_1.VibeError(e.loc, 'Division by zero');
+                        return checked(Math.trunc(x / y), e.loc);
+                    case '%':
+                        if (y === 0)
+                            throw new compiler_1.VibeError(e.loc, 'Division by zero');
+                        return checked(x % y, e.loc);
+                    case '<': return x < y;
+                    case '<=': return x <= y;
+                    case '>': return x > y;
+                    case '>=': return x >= y;
+                    default: throw new compiler_1.VibeError(e.loc, `Unknown operator '${e.op}'`);
+                }
+            }
+        }
+    }
+    function block(stmts, s) { for (const st of stmts) {
+        if (st.kind !== 'while')
+            budget.step(st.loc);
+        switch (st.kind) {
+            case 'let':
+                s.define(st.name, evalExpr(st.value, s), st.loc);
+                break;
+            case 'assign':
+                s.set(st.name, evalExpr(st.value, s), st.loc);
+                break;
+            case 'expr':
+                evalExpr(st.value, s);
+                break;
+            case 'return': return { value: evalExpr(st.value, s) };
+            case 'if': {
+                const r = block(bool(evalExpr(st.condition, s), st.loc) ? st.yes : st.no, new Scope(s));
+                if (r)
+                    return r;
+                break;
+            }
+            case 'while':
+                while (true) {
+                    budget.step(st.loc);
+                    if (!bool(evalExpr(st.condition, s), st.loc))
+                        break;
+                    const r = block(st.body, new Scope(s));
+                    if (r)
+                        return r;
+                }
+                break;
+        }
+    } return undefined; }
+    const entry = funcs.get('main')?.loc ?? fallback;
+    const value = call('main', [], entry);
+    budget.check(entry);
+    return value;
+}

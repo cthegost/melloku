@@ -1,0 +1,34 @@
+// Sort temperatures in place and display them in ascending order.
+fn sort(values: int_array): int {
+  let length = int_array_length(values);
+  let i = 0;
+  while (i < length) {
+    let j = 0;
+    while (j + 1 < length - i) {
+      let left = int_array_get(values, j);
+      let right = int_array_get(values, j + 1);
+      if (left > right) {
+        int_array_set(values, j, right);
+        int_array_set(values, j + 1, left);
+      }
+      j = j + 1;
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+fn main(): int {
+  let temperatures = int_array_new(5);
+  int_array_set(temperatures, 0, 18);
+  int_array_set(temperatures, 1, -3);
+  int_array_set(temperatures, 2, 27);
+  int_array_set(temperatures, 3, 0);
+  int_array_set(temperatures, 4, 12);
+  sort(temperatures);
+  let i = 0;
+  while (i < int_array_length(temperatures)) {
+    print(int_array_get(temperatures, i));
+    i = i + 1;
+  }
+  return 0;
+}

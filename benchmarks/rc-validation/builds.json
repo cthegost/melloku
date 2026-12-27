@@ -1,0 +1,30 @@
+[
+  {
+    "k": 1,
+    "mode": "stock",
+    "cliBuildMs": 202.5720840319991,
+    "binaryBytes": 34232,
+    "target": "darwin-arm64",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "binarySHA256": "6cbe304d344800cd0bbe9956d8cb9251a0aa89d8fc5edc62740c078bd9541839",
+    "inputs": {
+      "program.c": "20ce7f9e45e1a9ad5d89bca24fb9c33fea68a266224c12cd7d7a0718e11142a0",
+      "runtime.h": "a0fa7371d3ec2db5ac4b98f38f1ee5be81e728343932a9ab01d8919b7da80dcf",
+      "runner.h": "5caadea9d7285a5a31de57668d5c6c7a84dd19d9fab583b4ca56e3cd60814603"
+    }
+  },
+  {
+    "k": 1,
+    "mode": "s1",
+    "cliBuildMs": 191.2558749318123,
+    "binaryBytes": 34232,
+    "target": "darwin-arm64",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "binarySHA256": "049892491fb52d0552ef87960da14b055510754fc0df3bff13efd9116774cb6f",
+    "inputs": {
+      "program.c": "0255e924351f4f29d811770975c713a9468599b6cea46fcce403f6bf3864d0bc",
+      "runtime.h": "a0fa7371d3ec2db5ac4b98f38f1ee5be81e728343932a9ab01d8919b7da80dcf",
+      "runner.h": "5caadea9d7285a5a31de57668d5c6c7a84dd19d9fab583b4ca56e3cd60814603"
+    }
+  }
+]

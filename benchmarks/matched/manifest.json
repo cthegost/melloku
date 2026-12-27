@@ -1,0 +1,86 @@
+{
+  "README.md": {
+    "bytes": 12285,
+    "sha256": "7d2c6cc834fc4e92fd35e42ffd766f45118431ae4bd70dedfcc4ab7ccaf392c6"
+  },
+  "controls/matched.cjs": {
+    "bytes": 1034,
+    "sha256": "68e93e3748fd955ee345db407b5061c26cf4b12e3b7b115d60548dfe42584d2f"
+  },
+  "controls/matched.rs": {
+    "bytes": 1713,
+    "sha256": "6240e215acc16f893fe8d8ef8f180a660e492dc5c4dd1687419f59dc1723fe21"
+  },
+  "controls/oracle.cjs": {
+    "bytes": 789,
+    "sha256": "9009cbef7706cc2048179e872a54744db24004da0fee711c86964371dced82a6"
+  },
+  "controls/polled.c": {
+    "bytes": 585,
+    "sha256": "169f8bfd252a910cbd246eb48106b9178d36f1d92efbda38f9e5a9d4097f5469"
+  },
+  "controls/polled.js": {
+    "bytes": 1013,
+    "sha256": "cacbd2b3a2fbeb3748dedb7dc02c010ae93210254cd2dcbe991568d8d65dd5a0"
+  },
+  "controls/polled.rs": {
+    "bytes": 1886,
+    "sha256": "19dea17f8b4639f1c85912e6faaca10551c4def0ef0c86b20922bf166141fea5"
+  },
+  "provenance.json": {
+    "bytes": 4120,
+    "sha256": "3fb43295517dee94da051cc48e27d033b7d1eaa4437110bbfec8965940c615ed"
+  },
+  "raw/benchmark-canonical.json": {
+    "bytes": 57467,
+    "sha256": "0a3bde2c22a0cff16d674577d2e50f39fafab140d094a98f276b28527090258e"
+  },
+  "raw/confirm-canonical.json": {
+    "bytes": 136333,
+    "sha256": "e0d7624c8c12d3a9cbe32d622807d5416d043579a8b1d31612b317bf9e8bff91"
+  },
+  "raw/polled-canonical.json": {
+    "bytes": 13405,
+    "sha256": "2b03d2db8746a784087bfeb525ba82c520a6350f597f2c8ab9d5a9c2d8772ce1"
+  },
+  "raw/reference-checksums.json": {
+    "bytes": 3097,
+    "sha256": "2f6e9e3ce409a1ee8a66796d60bbb237ea626af31aea19650cd4b09cddb49dbe"
+  },
+  "reproduce.py": {
+    "bytes": 13939,
+    "sha256": "30b15731d521e41df3b13a517873134583f535f6b36797af9c268df12bd87a2d"
+  },
+  "src/work0.vibe": {
+    "bytes": 209,
+    "sha256": "1eb2fbdbd836a0a78cd359a8b6458e3d70465d2f3eb2f4b0ee71978751b0e9c2"
+  },
+  "src/work1.vibe": {
+    "bytes": 280,
+    "sha256": "cd2a479270076ba95aadeeafa9221fda91b4e59fbf9e26e52a929cba4c70864d"
+  },
+  "src/work2.vibe": {
+    "bytes": 269,
+    "sha256": "863935e71d32d22f94586a46f655d7641592a66698eec6974d759c4f4f098fc5"
+  },
+  "src/work4.vibe": {
+    "bytes": 562,
+    "sha256": "4b85c5242b5c39036588c694a9aad32e274616030fbd593c237fc8f65f6e7a1d"
+  },
+  "src/work5.vibe": {
+    "bytes": 401,
+    "sha256": "8c60a059f974e954ad377a0398a19ce212a5d13fd55af2b59133cc24c5ac7476"
+  },
+  "src/work6.vibe": {
+    "bytes": 403,
+    "sha256": "568adf2df15289fb04c723bf5d892ab74c138584ed737558947257298d514e3a"
+  },
+  "src/work7.vibe": {
+    "bytes": 281,
+    "sha256": "8f7fcb9c10c870ba0b257ac755808f790b916bd215c84a07defe38c0e8e89dbe"
+  },
+  "verify.py": {
+    "bytes": 10290,
+    "sha256": "7b527213f2630c11f8bcb89be56452a43e253210bdb21b21008eae39690f0562"
+  }
+}

@@ -1,0 +1,10 @@
+import "math.vibe";
+
+fn main(): int {
+  print("Доход:");
+  let income = parse_int(read_line());
+  print("Расходы:");
+  let expense = parse_int(read_line());
+  print("Остаток: " + to_string(remaining(income, expense)));
+  return 0;
+}

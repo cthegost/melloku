@@ -1,0 +1,10 @@
+// A bounded integer recurrence, including division and remainder.
+fn main(): int {
+  let i = 0;
+  let value = 1;
+  while (i < 100000) {
+    value = (value * 3 + i) % 1000003;
+    i = i + 1;
+  }
+  return value;
+}

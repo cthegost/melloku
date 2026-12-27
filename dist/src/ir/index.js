@@ -1,0 +1,117 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.lower = lower;
+const check_1 = require("../compiler/check");
+const signatures_1 = require("../stdlib/signatures");
+class Scope {
+    parent;
+    slots = new Map();
+    constructor(parent) {
+        this.parent = parent;
+    }
+    define(name, slot) { this.slots.set(name, slot); }
+    get(name) { const slot = this.slots.get(name); if (slot !== undefined)
+        return slot; if (this.parent)
+        return this.parent.get(name); throw new Error(`IR lowering: unknown local ${name}`); }
+}
+function lower(program) {
+    const types = (0, check_1.check)(program, signatures_1.standardSignatures, program.functions[0]?.loc ?? { file: '<input>', line: 1, column: 1 });
+    const typeOf = (expr) => { const type = types.get(expr); if (!type)
+        throw new Error('IR lowering: missing expression type'); return type; };
+    function lowerFunction(fn) {
+        const code = [], steps = [];
+        const locals = [];
+        let nextLabel = 0;
+        const label = () => nextLabel++;
+        const root = new Scope();
+        for (const param of fn.params) {
+            root.define(param.name, locals.length);
+            locals.push(param.type);
+        }
+        function expression(e, scope) {
+            switch (e.kind) {
+                case 'literal':
+                    code.push({ op: 'const', value: e.value, type: typeOf(e), loc: e.loc });
+                    break;
+                case 'var':
+                    code.push({ op: 'load', slot: scope.get(e.name), loc: e.loc });
+                    break;
+                case 'call':
+                    for (const arg of e.args)
+                        expression(arg, scope);
+                    code.push({ op: 'call', name: e.name, argumentTypes: e.args.map(typeOf), resultType: typeOf(e), loc: e.loc });
+                    break;
+                case 'unary':
+                    expression(e.value, scope);
+                    code.push({ op: 'unary', operator: e.op, operandType: typeOf(e.value), resultType: typeOf(e), loc: e.loc });
+                    break;
+                case 'binary': {
+                    if (e.op === '&&' || e.op === '||') {
+                        const short = label(), end = label();
+                        expression(e.left, scope);
+                        code.push({ op: e.op === '&&' ? 'jump_if_false' : 'jump_if_true', label: short, loc: e.loc });
+                        expression(e.right, scope);
+                        code.push({ op: 'jump', label: end, loc: e.loc }, { op: 'label', label: short, loc: e.loc }, { op: 'const', value: e.op === '||', type: 'bool', loc: e.loc }, { op: 'label', label: end, loc: e.loc });
+                    }
+                    else {
+                        expression(e.left, scope);
+                        expression(e.right, scope);
+                        code.push({ op: 'binary', operator: e.op, operandType: typeOf(e.left), resultType: typeOf(e), loc: e.loc });
+                    }
+                    break;
+                }
+            }
+        }
+        function block(statements, scope) {
+            for (const st of statements) {
+                // A while is charged at its test, after the loop's branch-target label.
+                const first = code.length + (st.kind === 'while' ? 1 : 0);
+                switch (st.kind) {
+                    case 'let': {
+                        expression(st.value, scope);
+                        const slot = locals.length;
+                        locals.push(typeOf(st.value));
+                        scope.define(st.name, slot);
+                        code.push({ op: 'store', slot, loc: st.loc });
+                        break;
+                    }
+                    case 'assign':
+                        expression(st.value, scope);
+                        code.push({ op: 'store', slot: scope.get(st.name), loc: st.loc });
+                        break;
+                    case 'expr':
+                        expression(st.value, scope);
+                        code.push({ op: 'pop', loc: st.loc });
+                        break;
+                    case 'return':
+                        expression(st.value, scope);
+                        code.push({ op: 'return', loc: st.loc });
+                        break;
+                    case 'if': {
+                        const otherwise = label(), end = label();
+                        expression(st.condition, scope);
+                        code.push({ op: 'jump_if_false', label: otherwise, loc: st.loc });
+                        block(st.yes, new Scope(scope));
+                        code.push({ op: 'jump', label: end, loc: st.loc }, { op: 'label', label: otherwise, loc: st.loc });
+                        block(st.no, new Scope(scope));
+                        code.push({ op: 'label', label: end, loc: st.loc });
+                        break;
+                    }
+                    case 'while': {
+                        const start = label(), end = label();
+                        code.push({ op: 'label', label: start, loc: st.loc });
+                        expression(st.condition, scope);
+                        code.push({ op: 'jump_if_false', label: end, loc: st.loc });
+                        block(st.body, new Scope(scope));
+                        code.push({ op: 'jump', label: start, loc: st.loc }, { op: 'label', label: end, loc: st.loc });
+                        break;
+                    }
+                }
+                steps[first] = st.loc;
+            }
+        }
+        block(fn.body, root);
+        return { name: fn.name, params: fn.params.map(p => p.type), result: fn.result, locals, code, steps, loc: fn.loc };
+    }
+    return { functions: program.functions.map(lowerFunction), meteringVersion: 1 };
+}

@@ -1,0 +1,15 @@
+// Original, self-contained example. Checked integer arithmetic.
+fn sum_squares(n:int):int {
+  if (n<0) { return 0; }
+  let i=1;
+  let total=0;
+  while(i<=n) {
+    total=total+i*i;
+    i=i+1;
+  }
+  return total;
+}
+fn main():int {
+  print(sum_squares(10));
+  return 0;
+}

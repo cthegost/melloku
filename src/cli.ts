@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+import { readFileSync, openSync, readSync, fstatSync, closeSync, constants } from 'node:fs';
+import { compileProject, VibeError } from './compiler';
+import { dirname, resolve } from 'node:path';
+import { run } from './runtime';
+import { executionOptionsFromEnv } from './runtime/limits';
+import { standardLibrary } from './stdlib';
+import { readLineFromFd } from './input';
+import { lower } from './ir';
+import { buildWasm, runWasm, wasmBuildOptionsFromEnv } from './wasm';
+import { packageWasm } from './wasm/package';
+import { buildNative, nativePackageOptionsFromEnv } from './native/package';
+
+const MAX_NATIVE_FILE_BYTES=1024*1024;
+const MAX_NATIVE_SOURCE_BYTES=4*MAX_NATIVE_FILE_BYTES;
+function readNativeText(path:string,limit:number):{text:string;bytes:number} {
+  const descriptor=openSync(path,constants.O_RDONLY|constants.O_NONBLOCK);
+  try{
+    const info=fstatSync(descriptor);
+    if(!info.isFile()||info.size>limit)throw new Error('AOT source input limit exceeded (regular files, 1 MiB each, 64 files, 4 MiB total)');
+    // Bound the bytes actually read, even if a local file grows after fstat.
+    const buffer=Buffer.alloc(limit+1);let length=0;
+    while(length<buffer.length){
+      const count=readSync(descriptor,buffer,length,buffer.length-length,null);
+      if(!count)break;length+=count;
+    }
+    if(length>limit)throw new Error('AOT source input limit exceeded');
+    return {text:buffer.toString('utf8',0,length),bytes:length};
+  }finally{closeSync(descriptor);}
+}
+const usage = `Melloku (legacy name: VIBE)
+Usage: melloku <command> <file>
+
+Commands:
+  run <file>    Check and run a Melloku program
+  check <file>  Check a Melloku program without running it
+  wasm <file>   Check and run a program using WebAssembly
+  build-wasm <file> <directory>  Create a runnable WASM package
+  build-native <file> <export> <directory>  Experimental macOS arm64/x64 or Linux x64 AOT
+  help          Show this help
+
+Shortcut: melloku <file> runs the program. New files: .mku; legacy .vibe remains supported.\nLocal commands: npm run melloku -- ... or npm run vibe -- ...\nWASM build option: MELLOKU_WASM_ARITHMETIC=inline|host (default inline).\nNative build options: MELLOKU_NATIVE_OPTIMIZATION=stock|s1 (default stock), MELLOKU_NATIVE_TARGET=darwin-arm64|darwin-x64|linux-x64 (default current host; no cross-OS builds).\nLegacy VIBE_* environment names remain accepted; conflicting aliases are rejected.`;
+const args=process.argv.slice(2);
+if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] === '-h')) {
+  console.log(usage);
+} else {
+  const command = args.length === 1 ? 'run' : args[0];
+  const file = args.length === 1 ? args[0] : args[1];
+  const building = command === 'build-wasm';
+  const nativeBuilding = command === 'build-native';
+  if ((command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
+    console.error(usage);
+    process.exitCode=2;
+  } else {
+    let source: string | undefined;
+    try {
+      const entry=resolve(file);
+      const sources=new Map<string,string>();
+      let nativeSourceBytes=0;
+      const program=compileProject(entry,path=>{
+        let text:string;
+        if(nativeBuilding){
+          if(sources.size>=64)throw new Error('AOT source input limit exceeded (64 files)');
+          const input=readNativeText(path,Math.min(MAX_NATIVE_FILE_BYTES,MAX_NATIVE_SOURCE_BYTES-nativeSourceBytes));
+          nativeSourceBytes+=input.bytes;text=input.text;
+        }else text=readFileSync(path,'utf8');
+        sources.set(path,text);return text;
+      },(from,path)=>resolve(dirname(from),path));
+      source=sources.get(entry);
+      if (command === 'run') run(program,standardLibrary(text=>process.stdout.write(text),()=>readLineFromFd(0)),executionOptionsFromEnv(process.env));
+      else if (building) { packageWasm(buildWasm(lower(program),wasmBuildOptionsFromEnv(process.env)),args[2]!); console.log(`Built: ${args[2]}`); }
+      else if (nativeBuilding) { buildNative(lower(program),args[2]!,args[3]!,nativePackageOptionsFromEnv(process.env)); console.log(`Built native: ${args[3]}`); }
+      else if (command === 'wasm') runWasm(buildWasm(lower(program),wasmBuildOptionsFromEnv(process.env)),text=>process.stdout.write(text),()=>readLineFromFd(0),executionOptionsFromEnv(process.env));
+      else console.log(`OK: ${file}`);
+    } catch (error:unknown) {
+      if (error instanceof VibeError) {
+        console.error(error.message);
+        let errorSource=source;
+        if(error.location.file!==resolve(file)||errorSource===undefined){try{errorSource=nativeBuilding?readNativeText(error.location.file,MAX_NATIVE_FILE_BYTES).text:readFileSync(error.location.file,'utf8');}catch{errorSource=undefined;}}
+        const line=errorSource?.split(/\r?\n/)[error.location.line-1];
+        if (line !== undefined) {
+          console.error(`  ${line}`);
+          const prefix=line.slice(0,error.location.column-1).replace(/[^\t]/g,' ');
+          console.error(`  ${prefix}^`);
+        }
+      } else console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode=1;
+    }
+  }
+}

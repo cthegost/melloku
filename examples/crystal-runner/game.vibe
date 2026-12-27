@@ -1,0 +1,16 @@
+// Positions use hundredths of a world unit. Game logic is deterministic.
+fn move(position: int, direction: int): int {
+  let next = position + direction * 7;
+  if (next < -450) { return -450; }
+  if (next > 450) { return 450; }
+  return next;
+}
+
+fn near(x: int, z: int, target_x: int, target_z: int): int {
+  let dx = x - target_x;
+  let dz = z - target_z;
+  if (dx * dx + dz * dz < 4900) { return 1; }
+  return 0;
+}
+
+fn main(): int { return 0; }

@@ -1,0 +1,116 @@
+# Melloku 0.2.0 — pre-release
+
+**A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
+
+This is the first open-source GitHub pre-release. Not a stable release, general-purpose sandbox, or a published npm package. [Release downloads](https://github.com/cthegost/melloku/releases/tag/v0.2.0) [Russian quick start](README.ru.md) · [Language reference](docs/LANGUAGE.md) · [Detailed specification (Russian)](SPEC.md)
+
+## Quick start (no dependency installation required)
+
+Clone this repository or extract the source archive from the release, open its root, and use an existing Node.js installation. The archive includes JavaScript compiled from this exact source and has no external runtime dependencies. npm is needed only for convenient scripts. Node 24 LTS is recommended; the minimum tested runtime is Node 20 (now end of support). The npm manifest retains `private: true`; nothing is published on npm.
+
+~~~sh
+npm run melloku -- run examples/hello.mku
+# Hello, Melloku!
+npm run melloku -- run examples/checked-squares.mku
+# 385
+npm run melloku -- wasm examples/checked-squares.mku
+# 385
+npm run melloku -- check examples/checked-squares.mku
+~~~
+
+Or invoke the included CLI directly: node dist/src/cli.js run examples/hello.mku.
+
+A program starts at fn main():int. Source files are UTF-8. Use **.mku** for newly written programs; previous .vibe sources and exact import paths still work.
+
+~~~melloku
+fn sum_squares(n:int):int {
+  if (n<0) { return 0; }
+  let i=1;
+  let total=0;
+  while (i<=n) {
+    total=total+i*i;
+    i=i+1;
+  }
+  return total;
+}
+fn main():int { print(sum_squares(10)); return 0; }
+~~~
+
+Create a self-contained Node-hosted WebAssembly package (new output directory required):
+
+~~~sh
+npm run melloku -- build-wasm examples/checked-squares.mku demo-wasm
+node demo-wasm/run.cjs
+# 385
+~~~
+
+## What's included
+
+- Static type checking for integers, booleans, strings and fixed-length integer arrays.
+- Functions, recursion, local variables, if/else, while, exact-path imports, input/output and Unicode scalar string functions.
+- Arithmetic checks in the exactly representable signed range ±(2^53−1); errors for overflow and division by zero.
+- AST interpreter (default), typed IR (experimental API), WebAssembly with a checked JavaScript host, and optional C17 AOT packages for a restricted computation subset.
+- Execution budgets: source step fuel, logical allocations, output bytes, call depth, deadline and cancellation; these are language/runtime controls, **not an OS sandbox**.
+
+The language does not yet have floating-point values, user-defined structures, general collections, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
+
+## Experimental native AOT
+
+Native builds need an existing system C17 compiler and suitable SDK. There is no automatic toolchain installation, shell-flags injection, or cross-OS target. Use a new destination directory.
+
+~~~sh
+npm run melloku -- build-native examples/checked-squares.mku sum_squares demo-native
+./demo-native/program run 10
+# RESULT 385
+
+MELLOKU_NATIVE_OPTIMIZATION=s1 npm run melloku -- build-native examples/checked-squares.mku sum_squares demo-native-s1
+./demo-native-s1/program run 10
+~~~
+
+AOT defaults to **stock**; S1 is a separate opt-in optimization with checked static integer proofs and exact fuel accounting. With a deadline or cancel flag, the polled path is used. Native selection is limited to int/bool/int_array computation and selected integer exports, not full-language strings/input. Untrusted hand-written IR/C is outside the contract.
+
+Tested native targets: macOS ARM64 (darwin-arm64), x86-64 on Apple Silicon via Rosetta (darwin-x64), and real Debian Linux x86-64 (linux-x64). This does **not** certify physical Intel Mac hardware, older OS versions, all Linux distributions, Windows, Linux ARM64, 32-bit x86, or desktops built using another host API. Default target is the current Node architecture. On macOS an explicit other Mac architecture can be selected with MELLOKU_NATIVE_TARGET given an appropriate SDK. Linux uses system GCC and requires compatible runtime libraries. Cross-OS compilation is rejected. Built target.json includes target, mode, compiler argv/version, binary SHA256 and input hashes; it is not a signature.
+
+## Backward compatibility
+
+The npm run vibe script remains a **local** alias. We do not install a global vibe command. Old .vibe files, VIBE_* environment aliases, WASM ABI v1 imports vibe and exports vibe_*, and existing metered packages remain supported. New MELLOKU_* aliases work too. Conflicting old/new environment values are errors, never silently preferred. Older, pre-metering artifacts are intentionally rejected.
+
+## Performance
+
+A historical matched test on a Mac M1 Pro used the same integer arithmetic kernel, input seeds, overflow checks and fuel budget for Melloku's previous VIBE S1, JavaScript and Rust controls. The original measurements and a reproduction harness are in [benchmarks/matched](benchmarks/matched/README.md).
+
+A fresh RC strict rerun on that same arm64 class of hardware (30 paired processes × 7 timed samples after 3 warm-ups, 210 per mode) measured:
+
+| Checked mode | p50 ms | p95 ms |
+|---|---:|---:|
+| Melloku native stock | 2.5965 | 2.7240 |
+| Melloku native S1 (opt-in) | 1.4060 | 1.5050 |
+| JavaScript control | 1.9970 | 2.0898 |
+| Rust control | 1.4978 | 1.5824 |
+
+In this one benchmark S1 was lower than Rust in 29/30 paired series. Active deadline/cancel polling is separate: S1 p50 34.341 ms vs Rust 21.831 ms (Rust faster). All 840 quiet and 84 polled checksums and 23 independent boundary cases passed. [Fresh raw results, methodology and caveats](benchmarks/rc-validation/README.md).
+
+This one workload is not evidence that the whole language is generally faster than Rust or JavaScript; use current hardware and the included reproduction instructions before drawing conclusions.
+
+## Build and test from source
+
+Use the source ZIP (it includes package-lock.json; npm pack excludes lock files by convention) and an existing supported Node and npm. The release .tgz is a precompiled runtime package for an isolated local install, not a published npm package. The exact development dependency versions (TypeScript 7.0.2 and Node type definitions 26.6.11) are pinned by the lock file. No runtime third-party packages are bundled or required.
+
+~~~sh
+npm ci
+npm run build
+npm test
+npm run smoke
+# Optional real native smoke on a supported host with C17 compiler:
+npm run smoke -- --native
+~~~
+
+The lean RC retains the 168 original regression-test definitions. Two original 3D asset checks are explicitly skipped when the omitted third-party asset pack is absent; the Mac-only cross-target test is additionally skipped on Linux. No fake assets or fake passes. The previously verified private full project had 168/168 Mac tests and 167/168 Linux tests (one Mac-only skip). See [release notes](RELEASE_NOTES.md) for exact verification results and scope. Independent Linux TypeScript source rebuild is not yet verified (registry DNS unavailable in the isolated QA environment); the supplied compiled runtime passed Linux testing. Mac source build was verified.
+
+An original asset-free Crystal Runner browser example can be built with npm run build:game after dev dependency installation. The tower defense rules/test modules are included as computation fixtures only: external models, full tower renderer, old app bundles, audio files, and website are excluded. There is no complete tower-defense app distribution.
+
+## License and release status
+
+Melloku's release candidate has the **[MIT License](LICENSE)**, copyright (c) 2026 cthegost. Retain the copyright and license notice when redistributing copies or substantial portions of the software. Third-party components remain subject to their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+GitHub source and release downloads only: [cthegost/melloku](https://github.com/cthegost/melloku), version v0.2.0. The manifest retains `private: true` to prevent accidental npm publishing. See [RELEASE-STATUS.md](RELEASE-STATUS.md), [security](SECURITY.md), and [contributing](CONTRIBUTING.md). No published npm package, registered trademark or distributed native binary is implied by this release.

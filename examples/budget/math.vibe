@@ -1,0 +1,3 @@
+fn remaining(income: int, expense: int): int {
+  return income - expense;
+}

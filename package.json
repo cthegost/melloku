@@ -1,0 +1,63 @@
+{
+  "name": "melloku",
+  "version": "0.2.0",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "melloku": "node dist/src/cli.js",
+    "vibe": "node dist/src/cli.js",
+    "bench": "npm run build && node benchmarks/run.cjs",
+    "build:game": "npm run build && tsc --ignoreConfig --target ES2022 --module ES2022 --moduleResolution bundler --types node --skipLibCheck --outDir dist/crystal-runtime --rootDir src src/wasm/host.ts && node scripts/build-crystal-runner.cjs",
+    "smoke": "node scripts/smoke.cjs"
+  },
+  "keywords": [
+    "programming-language",
+    "webassembly",
+    "compiler",
+    "checked-arithmetic"
+  ],
+  "license": "MIT",
+  "description": "A small statically typed language with checked integer arithmetic, resource limits and experimental native AOT",
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "melloku": "dist/src/cli.js"
+  },
+  "files": [
+    "README.md",
+    "README.ru.md",
+    "SPEC.md",
+    "ROADMAP.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "RELEASE_NOTES.md",
+    "LICENSE",
+    "RELEASE-STATUS.md",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/",
+    "src/",
+    "support/",
+    "test/",
+    "examples/",
+    "benchmarks/",
+    "scripts/",
+    "tsconfig.json",
+    "dist/src/",
+    "dist/test/",
+    "dist/examples/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cthegost/melloku.git"
+  },
+  "homepage": "https://github.com/cthegost/melloku#readme",
+  "bugs": {
+    "url": "https://github.com/cthegost/melloku/issues"
+  }
+}

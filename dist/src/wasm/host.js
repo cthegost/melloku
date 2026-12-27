@@ -1,0 +1,96 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createWasmRuntime = createWasmRuntime;
+exports.runWasm = runWasm;
+const conversion_1 = require("../runtime/conversion");
+const int_array_1 = require("../runtime/int-array");
+const strings_1 = require("../runtime/strings");
+const limits_1 = require("../runtime/limits");
+const diagnostics_1 = require("../compiler/diagnostics");
+function createWasmRuntime(artifact, write, readLine, options) {
+    const loc = (id) => { const found = artifact.locations[id]; if (!found)
+        throw new Error(`Unknown WASM location ${id}`); return found; };
+    const checked = (value, id) => { if (!Number.isSafeInteger(value))
+        throw new diagnostics_1.VibeError(loc(id), 'Integer overflow'); return Object.is(value, -0) ? 0 : value; };
+    const arrays = [];
+    const array = (id) => { const value = arrays[id]; if (!value)
+        throw new Error(`Unknown WASM array ${id}`); return value; };
+    const strings = [...artifact.strings], literalCount = strings.length;
+    let depth = 1, active = false;
+    // Imports run only during a call to a trusted VIBE-compiled export (no start section).
+    let budget;
+    const intern = (value) => { const handle = strings.length; strings.push(value); return handle; };
+    const stringify = (value, id) => { budget.string(value.length, loc(id)); return intern(value); };
+    const text = (id) => { const v = strings[id]; if (v === undefined)
+        throw new Error(`Unknown WASM string ${id}`); return v; };
+    const vibe = {
+        add: (a, b, id) => checked(a + b, id), sub: (a, b, id) => checked(a - b, id), mul: (a, b, id) => checked(a * b, id),
+        div: (a, b, id) => { if (b === 0)
+            throw new diagnostics_1.VibeError(loc(id), 'Division by zero'); return checked(Math.trunc(a / b), id); },
+        rem: (a, b, id) => { if (b === 0)
+            throw new diagnostics_1.VibeError(loc(id), 'Division by zero'); return checked(a % b, id); },
+        neg: (a, id) => checked(-a, id), print: (a, id) => { budget.writeLine(String(a), write, loc(id)); return a; },
+        print_bool: (a, id) => { budget.writeLine(a === 0 ? 'false' : 'true', write, loc(id)); return a; },
+        print_string: (a, id) => { budget.writeLine(text(a), write, loc(id)); return a; },
+        concat: (a, b, id) => intern(budget.concat(text(a), text(b), loc(id))),
+        string_eq: (a, b, _id) => Number(text(a) === text(b)),
+        read_line: (id) => intern(budget.readText(readLine, loc(id))),
+        int_array_new: (size, id) => { const value = new int_array_1.VibeIntArray(size, loc(id), budget); const handle = arrays.length; arrays.push(value); return handle; },
+        int_array_length: (a, _id) => array(a).length(),
+        int_array_get: (a, index, id) => array(a).get(index, loc(id)),
+        int_array_set: (a, index, value, id) => array(a).set(index, value, loc(id)),
+        string_length: (a, _id) => (0, strings_1.stringLength)(text(a)),
+        string_slice: (a, start, end, id) => intern((0, strings_1.stringSlice)(text(a), start, end, loc(id), budget)),
+        is_int: (a, _id) => Number((0, conversion_1.isInteger)(text(a))),
+        parse_int: (a, id) => (0, conversion_1.parseInteger)(text(a), loc(id)),
+        to_string_int: (a, id) => stringify(String(a), id),
+        to_string_bool: (a, id) => stringify(a === 0 ? 'false' : 'true', id),
+        enter: (id) => { if (depth >= limits_1.MAX_CALL_DEPTH)
+            throw new diagnostics_1.VibeError(loc(id), 'Call depth limit exceeded'); depth++; },
+        exit: () => { depth--; },
+        step_v1: (id) => budget.step(loc(id)),
+    };
+    const module = new WebAssembly.Module(artifact.bytes);
+    // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.
+    if (!WebAssembly.Module.imports(module).some(i => i.kind === 'function' && i.module === 'vibe' && i.name === 'step_v1'))
+        throw new Error('Unmetered VIBE WASM: rebuild this artifact from source');
+    const instance = new WebAssembly.Instance(module, { vibe });
+    function validateResult(value) { if (typeof value !== 'number' || !Number.isSafeInteger(value))
+        throw new Error('WASM function returned an invalid int'); return Object.is(value, -0) ? 0 : value; }
+    function invoke(exportName, args) {
+        const fn = instance.exports[exportName];
+        if (typeof fn !== 'function')
+            throw new Error(`Missing WASM export '${exportName}'`);
+        if (active)
+            throw new Error('Reentrant VIBE WASM invocation is not allowed');
+        active = true;
+        try {
+            budget = new limits_1.ExecutionBudget(options);
+            const value = validateResult(fn(...args));
+            budget.check(artifact.locations[0] ?? { file: '<wasm>', line: 1, column: 1 });
+            return value;
+        }
+        finally {
+            arrays.length = 0;
+            strings.length = literalCount;
+            depth = 1;
+            active = false;
+        }
+    }
+    return {
+        runMain: () => invoke('main', []),
+        callInt: (name, args) => {
+            const signature = artifact.functions?.find(fn => fn.name === name);
+            if (!signature || signature.result !== 'int' || signature.params.some(p => p !== 'int'))
+                throw new Error(`No exported int function '${name}'`);
+            if (args.length !== signature.params.length)
+                throw new Error(`Function '${name}' expects ${signature.params.length} arguments, got ${args.length}`);
+            if (!args.every(Number.isSafeInteger))
+                throw new Error(`Function '${name}' requires safe integer arguments`);
+            return invoke(`vibe_${name}`, args);
+        },
+    };
+}
+function runWasm(artifact, write, readLine, options) {
+    return createWasmRuntime(artifact, write, readLine, options).runMain();
+}

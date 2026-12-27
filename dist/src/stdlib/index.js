@@ -1,0 +1,34 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.standardLibrary = standardLibrary;
+const int_array_1 = require("../runtime/int-array");
+const compiler_1 = require("../compiler");
+const limits_1 = require("../runtime/limits");
+const conversion_1 = require("../runtime/conversion");
+const strings_1 = require("../runtime/strings");
+function standardLibrary(write, readLine) {
+    return new Map([
+        ['int_array_new', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1 || typeof args[0] !== 'number')
+                throw new compiler_1.VibeError(loc, 'int_array_new expects one int'); return new int_array_1.VibeIntArray(args[0], loc, budget); }],
+        ['int_array_length', (args, loc) => { if (args.length !== 1 || !(args[0] instanceof int_array_1.VibeIntArray))
+                throw new compiler_1.VibeError(loc, 'int_array_length expects an array'); return args[0].length(); }],
+        ['int_array_get', (args, loc) => { if (args.length !== 2 || !(args[0] instanceof int_array_1.VibeIntArray) || typeof args[1] !== 'number')
+                throw new compiler_1.VibeError(loc, 'int_array_get expects array and int'); return args[0].get(args[1], loc); }],
+        ['int_array_set', (args, loc) => { if (args.length !== 3 || !(args[0] instanceof int_array_1.VibeIntArray) || typeof args[1] !== 'number' || typeof args[2] !== 'number')
+                throw new compiler_1.VibeError(loc, 'int_array_set expects array, int, int'); return args[0].set(args[1], args[2], loc); }],
+        ['string_length', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'string')
+                throw new compiler_1.VibeError(loc, 'string_length expects one string'); return (0, strings_1.stringLength)(args[0]); }],
+        ['string_slice', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 3 || typeof args[0] !== 'string' || typeof args[1] !== 'number' || typeof args[2] !== 'number')
+                throw new compiler_1.VibeError(loc, 'string_slice expects string, int, int'); return (0, strings_1.stringSlice)(args[0], args[1], args[2], loc, budget); }],
+        ['is_int', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'string')
+                throw new compiler_1.VibeError(loc, 'is_int expects one string'); return (0, conversion_1.isInteger)(args[0]); }],
+        ['parse_int', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'string')
+                throw new compiler_1.VibeError(loc, 'parse_int expects one string'); return (0, conversion_1.parseInteger)(args[0], loc); }],
+        ['to_string', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1 || (typeof args[0] !== 'number' && typeof args[0] !== 'boolean'))
+                throw new compiler_1.VibeError(loc, 'to_string expects one int or bool'); const value = String(args[0]); budget.string(value.length, loc); return value; }],
+        ['print', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1)
+                throw new compiler_1.VibeError(loc, `Function 'print' expects 1 argument, got ${args.length}`); const value = args[0]; budget.writeLine(String(value), write, loc); return value; }],
+        ['read_line', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 0)
+                throw new compiler_1.VibeError(loc, `Function 'read_line' expects 0 arguments, got ${args.length}`); return budget.readText(readLine, loc); }],
+    ]);
+}

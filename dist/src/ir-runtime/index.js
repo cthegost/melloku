@@ -1,0 +1,147 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.runIR = runIR;
+const limits_1 = require("../runtime/limits");
+const compiler_1 = require("../compiler");
+// This executor accepts trusted IR produced by lower(), not arbitrary bytecode.
+function runIR(program, natives, options) {
+    if (program.meteringVersion !== 1)
+        throw new Error('Rebuild unmetered VIBE IR');
+    const budget = new limits_1.ExecutionBudget(options);
+    const functions = new Map(program.functions.map(fn => [fn.name, fn]));
+    const targets = new Map();
+    for (const fn of program.functions) {
+        const labels = new Map();
+        fn.code.forEach((instruction, index) => { if (instruction.op === 'label')
+            labels.set(instruction.label, index); });
+        targets.set(fn, labels);
+    }
+    function integer(v, loc) { if (typeof v !== 'number')
+        throw new compiler_1.VibeError(loc, 'Expected integer'); return v; }
+    function boolean(v, loc) { if (typeof v !== 'boolean')
+        throw new compiler_1.VibeError(loc, 'Expected boolean'); return v; }
+    function checked(v, loc) { if (!Number.isSafeInteger(v))
+        throw new compiler_1.VibeError(loc, 'Integer overflow'); return Object.is(v, -0) ? 0 : v; }
+    function binary(op, a, b, loc) {
+        if (op === '==' || op === '!=') {
+            if (typeof a !== typeof b)
+                throw new compiler_1.VibeError(loc, 'Equality operands must have the same type');
+            return op === '==' ? a === b : a !== b;
+        }
+        if (op === '+' && typeof a === 'string' && typeof b === 'string')
+            return budget.concat(a, b, loc);
+        const x = integer(a, loc), y = integer(b, loc);
+        switch (op) {
+            case '+': return checked(x + y, loc);
+            case '-': return checked(x - y, loc);
+            case '*': return checked(x * y, loc);
+            case '/':
+                if (y === 0)
+                    throw new compiler_1.VibeError(loc, 'Division by zero');
+                return checked(Math.trunc(x / y), loc);
+            case '%':
+                if (y === 0)
+                    throw new compiler_1.VibeError(loc, 'Division by zero');
+                return checked(x % y, loc);
+            case '<': return x < y;
+            case '<=': return x <= y;
+            case '>': return x > y;
+            case '>=': return x >= y;
+            default: throw new compiler_1.VibeError(loc, `Unknown operator '${op}'`);
+        }
+    }
+    let depth = 0;
+    function call(name, args, loc) {
+        const native = natives.get(name);
+        if (native) {
+            budget.check(loc);
+            const v = native(args, loc, budget);
+            budget.check(loc);
+            return v;
+        }
+        if (depth >= limits_1.MAX_CALL_DEPTH)
+            throw new compiler_1.VibeError(loc, 'Call depth limit exceeded');
+        depth++;
+        try {
+            return invoke(name, args, loc);
+        }
+        finally {
+            depth--;
+        }
+    }
+    function invoke(name, args, loc) {
+        const fn = functions.get(name);
+        if (!fn)
+            throw new compiler_1.VibeError(loc, `Unknown function '${name}'`);
+        if (args.length !== fn.params.length)
+            throw new compiler_1.VibeError(loc, `Function '${name}' expects ${fn.params.length} arguments, got ${args.length}`);
+        const locals = new Array(fn.locals.length);
+        args.forEach((v, i) => { locals[i] = v; });
+        const stack = [];
+        const labels = targets.get(fn), steps = fn.steps;
+        const pop = () => { const value = stack.pop(); if (value === undefined)
+            throw new Error('IR stack underflow'); return value; };
+        const target = (id) => { const index = labels.get(id); if (index === undefined)
+            throw new Error(`IR unknown label ${id}`); return index; };
+        for (let pc = 0; pc < fn.code.length; pc++) {
+            const ins = fn.code[pc];
+            const step = steps[pc];
+            if (step !== undefined)
+                budget.step(step);
+            switch (ins.op) {
+                case 'const':
+                    stack.push(ins.value);
+                    break;
+                case 'load': {
+                    const v = locals[ins.slot];
+                    if (v === undefined)
+                        throw new Error('IR uninitialized local');
+                    stack.push(v);
+                    break;
+                }
+                case 'store':
+                    locals[ins.slot] = pop();
+                    break;
+                case 'pop':
+                    pop();
+                    break;
+                case 'unary': {
+                    const v = pop();
+                    stack.push(ins.operator === '!' ? !boolean(v, ins.loc) : checked(-integer(v, ins.loc), ins.loc));
+                    break;
+                }
+                case 'binary': {
+                    const b = pop(), a = pop();
+                    stack.push(binary(ins.operator, a, b, ins.loc));
+                    break;
+                }
+                case 'call': {
+                    const params = [];
+                    for (let i = 0; i < ins.argumentTypes.length; i++)
+                        params.push(pop());
+                    params.reverse();
+                    stack.push(call(ins.name, params, ins.loc));
+                    break;
+                }
+                case 'jump':
+                    pc = target(ins.label);
+                    break;
+                case 'jump_if_false':
+                    if (!boolean(pop(), ins.loc))
+                        pc = target(ins.label);
+                    break;
+                case 'jump_if_true':
+                    if (boolean(pop(), ins.loc))
+                        pc = target(ins.label);
+                    break;
+                case 'label': break;
+                case 'return': return pop();
+            }
+        }
+        throw new compiler_1.VibeError(fn.loc, `Function '${name}' ended without return`);
+    }
+    const entry = functions.get('main')?.loc ?? { file: '<input>', line: 1, column: 1 };
+    const value = call('main', [], entry);
+    budget.check(entry);
+    return value;
+}

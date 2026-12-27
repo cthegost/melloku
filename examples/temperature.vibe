@@ -1,0 +1,13 @@
+// Convert a whole Celsius temperature to Fahrenheit, rounding toward zero.
+fn main(): int {
+  print("Температура в °C:");
+  let input = read_line();
+  while (!is_int(input)) {
+    print("Нужно целое число. Попробуй ещё раз:");
+    input = read_line();
+  }
+  let celsius = parse_int(input);
+  let fahrenheit = celsius * 9 / 5 + 32;
+  print(to_string(celsius) + " °C = " + to_string(fahrenheit) + " °F");
+  return 0;
+}

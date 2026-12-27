@@ -1,0 +1,142 @@
+import { Location, VibeError } from '../compiler';
+import { IRProgram, Instruction, IRFunction } from '../ir';
+import { readMellokuEnvironment } from '../runtime/limits';
+
+export type WasmArtifact = { bytes:Uint8Array; locations:Location[]; strings:string[]; functions?: {name:string; params:string[]; result:string}[] };
+const imports=['add','sub','mul','div','rem','neg','print','print_bool','print_string','concat','string_eq','read_line','enter','exit','parse_int','to_string_int','to_string_bool','is_int','string_length','string_slice','int_array_new','int_array_length','int_array_get','int_array_set','step_v1'] as const;
+function u32(n:number):number[] { const out:number[]=[]; do { let b=n%128; n=Math.floor(n/128); if (n) b|=128; out.push(b); } while(n); return out; }
+function signedPositive(n:number):number[] { const bytes=u32(n); if ((bytes[bytes.length-1]! & 0x40)!==0) { bytes[bytes.length-1]! |= 0x80; bytes.push(0); } return bytes; }
+function vec(items:number[][]):number[] { return [...u32(items.length),...items.flat()]; }
+function name(value:string):number[] { const bytes=[...new TextEncoder().encode(value)]; return [...u32(bytes.length),...bytes]; }
+function section(id:number,body:number[]):number[] { return [id,...u32(body.length),...body]; }
+function f64(value:number):number[] { const b=new ArrayBuffer(8); new DataView(b).setFloat64(0,value,true); return [...new Uint8Array(b)]; }
+function type(params:number[],result:number[]):number[] { return [0x60,...vec(params.map(x=>[x])),...vec(result.map(x=>[x]))]; }
+const F64=0x7c, I32=0x7f;
+export type WasmBuildOptions = Readonly<{ integerArithmetic?: 'inline' | 'host' }>;
+/** Build-time selection only. Both modes share exactly the same runtime checks and ABI. */
+export function wasmBuildOptionsFromEnv(env:Readonly<Record<string,string|undefined>>):WasmBuildOptions {
+  const option=readMellokuEnvironment(env,'VIBE_WASM_ARITHMETIC');
+  if(option===undefined)return {};
+  const {name,value}=option;
+  if(value!=='inline' && value!=='host')throw new RangeError(name+' must be inline or host');
+  return {integerArithmetic:value};
+}
+export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArtifact {
+  const arithmeticMode=options.integerArithmetic ?? 'inline';
+  if(arithmeticMode!=='inline' && arithmeticMode!=='host')throw new RangeError('Invalid WASM integer arithmetic mode');
+  const inlineArithmetic=arithmeticMode==='inline';
+  if(program.meteringVersion!==1)throw new Error('Rebuild unmetered VIBE IR');
+  const main=program.functions.find(fn=>fn.name==='main');
+  if (!main) throw new Error('WASM backend requires checked IR with main');
+  if (main.params.length || main.result!=='int') throw new VibeError(main.loc,'WASM backend requires main(): int');
+  const locations:Location[]=[]; const strings:string[]=[];
+  const functionIndices=new Map(program.functions.map((fn,i)=>[fn.name,imports.length+i]));
+  function locId(loc:Location):number { const id=locations.length; locations.push(loc); return id; }
+  function position(loc:Location):number[] { return [0x41,...signedPositive(locId(loc))]; }
+  function unsupported(ins:Instruction):never { throw new VibeError(ins.loc,`WASM backend does not yet support '${ins.op}'`); }
+  function emitFunction(main:IRFunction):number[] {
+  const code:number[]=[];
+  const labels=new Map<number,number>();
+  main.code.forEach((ins,i)=>{ if(ins.op==='label') labels.set(ins.label,i); });
+  function target(id:number):number { const n=labels.get(id); if(n===undefined) throw new Error(`Unknown IR label ${id}`); return n; }
+  // Validate all instructions, even unreachable ones, before deriving stack heights.
+  for(const ins of main.code) {
+    if(ins.op==='unary' && !['-','!'].includes(ins.operator)) unsupported(ins);
+    if(ins.op==='binary' && (!['+','-','*','/','%','==','!=','<','<=','>','>='].includes(ins.operator) || (ins.operandType==='string' && !['+','==','!='].includes(ins.operator)))) unsupported(ins);
+    if(ins.op==='call' && ins.name!=='print' && ins.name!=='read_line' && ins.name!=='is_int' && ins.name!=='parse_int' && ins.name!=='to_string' && ins.name!=='string_length' && ins.name!=='string_slice' && ins.name!=='int_array_new' && ins.name!=='int_array_length' && ins.name!=='int_array_get' && ins.name!=='int_array_set' && !functionIndices.has(ins.name)) unsupported(ins);
+  }
+  const heights=new Map<number,number>(); const pending:[number,number][]=[[0,0]]; let maxStack=0;
+  while(pending.length) {
+    const [index,h]=pending.pop()!;
+    if(index>=main.code.length) continue;
+    const old=heights.get(index); if(old!==undefined) { if(old!==h) throw new Error('IR stack height mismatch'); continue; }
+    heights.set(index,h); const ins=main.code[index]!;
+    let delta=0;
+    if(ins.op==='const' || ins.op==='load') delta=1;
+    else if(ins.op==='store' || ins.op==='pop' || ins.op==='return' || ins.op==='jump_if_true' || ins.op==='jump_if_false' || ins.op==='binary') delta=-1;
+    else if(ins.op==='call') delta=1-ins.argumentTypes.length;
+    const next=h+delta; if(next<0) throw new Error('IR stack underflow'); maxStack=Math.max(maxStack,h,next);
+    if(ins.op==='return') continue;
+    if(ins.op==='jump') pending.push([target(ins.label),next]);
+    else { pending.push([index+1,next]); if(ins.op==='jump_if_true' || ins.op==='jump_if_false') pending.push([target(ins.label),next]); }
+  }
+  // Values are stored in f64 locals, one per abstract stack position; pc is i32.
+  const stackBase=main.locals.length;
+  const temp=stackBase+maxStack;
+  const pc=temp+Number(inlineArithmetic);
+  const get=(slot:number):number[]=>[0x20,...u32(slot)];
+  const set=(slot:number):number[]=>[0x21,...u32(slot)];
+  const setPc=(index:number):number[]=>[0x41,...signedPositive(index),...set(pc)];
+  code.push(0x03,0x40); // loop
+  for(let i=0;i<main.code.length;i++) {
+    const h=heights.get(i); if(h===undefined) continue;
+    const ins=main.code[i]!; const top=(offset:number)=>stackBase+h+offset;
+    code.push(...get(pc),0x41,...signedPositive(i),0x46,0x04,0x40); // if pc == i
+    const step=main.steps[i];
+    if(step) code.push(...position(step),0x10,...u32(imports.indexOf('step_v1')));
+    let explicitNext=false;
+    switch(ins.op) {
+      case 'const': { let value:number; if(typeof ins.value==='string') { value=strings.length; strings.push(ins.value); } else value=typeof ins.value==='boolean' ? Number(ins.value) : ins.value; code.push(0x44,...f64(value),...set(top(0))); break; }
+      case 'load': code.push(...get(ins.slot),...set(top(0))); break;
+      case 'store': code.push(...get(top(-1)),...set(ins.slot)); break;
+      case 'pop': case 'label': break;
+      case 'return': code.push(...get(top(-1)),0x0f); break;
+      case 'unary': code.push(...get(top(-1))); if(ins.operator==='-') code.push(...position(ins.loc),0x10,...u32(5)); else code.push(0x44,...f64(0),0x61,0xb8); code.push(...set(top(-1))); break;
+      case 'binary': {
+        code.push(...get(top(-2)),...get(top(-1)));
+        const arithmetic=['+','-','*','/','%'].indexOf(ins.operator);
+        if(ins.operandType==='string') { code.push(...position(ins.loc),0x10,...u32(ins.operator==='+'?9:10)); if(ins.operator==='!=') code.push(0x44,...f64(0),0x61,0xb8); }
+        else if(inlineArithmetic && ins.operandType==='int' && arithmetic>=0 && arithmetic<=2) {
+          // Checked IR and the host ABI guarantee integer operands in the safe range.
+          // A mathematical integer result within that range is exact in f64. Results
+          // outside it (including rounded overflow) cannot round into the safe range.
+          // Preserve both original operands for the same source-aware host error.
+          const op=[0xa0,0xa1,0xa2][arithmetic]!;
+          code.push(op,...set(temp),...get(temp),0x99,0x44,...f64(Number.MAX_SAFE_INTEGER),0x65,0x04,F64);
+          // Normalize negative zero via addition of positive zero.
+          code.push(...get(temp),0x44,...f64(0),0xa0,0x05,
+            ...get(top(-2)),...get(top(-1)),...position(ins.loc),0x10,...u32(arithmetic),0x0b);
+        }
+        else if(arithmetic>=0) code.push(...position(ins.loc),0x10,...u32(arithmetic));
+        else { const comparison:Record<string,number>={'==':0x61,'!=':0x62,'<':0x63,'>':0x64,'<=':0x65,'>=':0x66}; code.push(comparison[ins.operator]!,0xb8); }
+        code.push(...set(top(-2))); break;
+      }
+      case 'call': {
+        const count=ins.argumentTypes.length, base=top(-count);
+        if(ins.name==='print') code.push(...get(base),...position(ins.loc),0x10,...u32(ins.argumentTypes[0]==='bool'?7:ins.argumentTypes[0]==='string'?8:6));
+        else if(ins.name==='int_array_new' || ins.name==='int_array_length') code.push(...get(base),...position(ins.loc),0x10,...u32(ins.name==='int_array_new'?20:21));
+        else if(ins.name==='int_array_get') code.push(...get(base),...get(base+1),...position(ins.loc),0x10,...u32(22));
+        else if(ins.name==='int_array_set') code.push(...get(base),...get(base+1),...get(base+2),...position(ins.loc),0x10,...u32(23));
+        else if(ins.name==='string_length') code.push(...get(base),...position(ins.loc),0x10,...u32(18));
+        else if(ins.name==='string_slice') code.push(...get(base),...get(base+1),...get(base+2),...position(ins.loc),0x10,...u32(19));
+        else if(ins.name==='read_line') code.push(...position(ins.loc),0x10,...u32(11));
+        else if(ins.name==='is_int' || ins.name==='parse_int' || ins.name==='to_string') code.push(...get(base),...position(ins.loc),0x10,...u32(ins.name==='is_int'?17:ins.name==='parse_int'?14:ins.argumentTypes[0]==='bool'?16:15));
+        else { code.push(...position(ins.loc),0x10,...u32(12)); for(let n=0;n<count;n++) code.push(...get(base+n)); code.push(0x10,...u32(functionIndices.get(ins.name)!)); code.push(0x10,...u32(13)); }
+        code.push(...set(base)); break;
+      }
+      case 'jump': code.push(...setPc(target(ins.label))); explicitNext=true; break;
+      case 'jump_if_false': case 'jump_if_true': {
+        code.push(...get(top(-1)),0x44,...f64(0),ins.op==='jump_if_false'?0x61:0x62,0x04,0x40,...setPc(target(ins.label)),0x05,...setPc(i+1),0x0b); explicitNext=true; break;
+      }
+    }
+    if(!explicitNext) code.push(...setPc(i+1));
+    else code.push(0x0c,0x01); // jump: restart dispatch at target pc
+    code.push(0x0b); // sequential instruction falls through to the next pc check
+  }
+  code.push(0x00,0x0b,0x00,0x0b); // impossible pc, end loop, unreachable, end function
+  const f64Count=main.locals.length-main.params.length+maxStack+Number(inlineArithmetic);
+  const localDecl=vec([...(f64Count ? [[...u32(f64Count),F64]] : []),[...u32(1),I32]]);
+  return [...localDecl,...code];
+  }
+  const signatureTypes:number[][]=[type([F64,F64,I32],[F64]),type([F64,I32],[F64]),type([I32],[F64]),type([I32],[]),type([],[]),type([F64,F64,F64,I32],[F64])];
+  const functionTypes=program.functions.map(fn=>{ const idx=signatureTypes.length; signatureTypes.push(type(fn.params.map(()=>F64),[F64])); return idx; });
+  const types=section(1,vec(signatureTypes));
+  const importTypes=[0,0,0,0,0,1,1,1,1,0,0,2,3,4,1,1,1,1,1,5,1,1,0,5,3];
+  const imported=section(2,vec(imports.map((n,i)=>[...name('vibe'),...name(n),0x00,...u32(importTypes[i]!)])));
+  const funcs=section(3,vec(functionTypes.map(idx=>u32(idx))));
+  const exports=section(7,vec([[...name('main'),0x00,...u32(functionIndices.get('main')!)],...program.functions.map(fn=>[...name(`vibe_${fn.name}`),0x00,...u32(functionIndices.get(fn.name)!)])]));
+  const bodies=section(10,vec(program.functions.map(fn=>{const body=emitFunction(fn); return [...u32(body.length),...body];})));
+  return {bytes:Uint8Array.from([0,97,115,109,1,0,0,0,...types,...imported,...funcs,...exports,...bodies]),locations,strings,functions:program.functions.map(fn=>({name:fn.name,params:fn.params,result:fn.result}))};
+}
+
+export { createWasmRuntime, runWasm } from './host';

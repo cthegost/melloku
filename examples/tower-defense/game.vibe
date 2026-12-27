@@ -1,0 +1,59 @@
+// The game's balance and combat rules. Values are integers for deterministic WASM execution.
+fn tower_cost(kind: int): int {
+  if (kind == 1) { return 65; }
+  if (kind == 2) { return 110; }
+  return 150;
+}
+fn upgrade_cost(kind: int, level: int): int { return tower_cost(kind) * level * 3 / 4; }
+fn tower_damage(kind: int, level: int): int {
+  if (kind == 1) { return 15 + level * 9; }
+  if (kind == 2) { return 30 + level * 16; }
+  return 11 + level * 8;
+}
+fn tower_range(kind: int, level: int): int {
+  if (kind == 1) { return 250 + level * 12; }
+  if (kind == 2) { return 200 + level * 10; }
+  return 220 + level * 10;
+}
+fn tower_reload(kind: int): int {
+  if (kind == 1) { return 45; }
+  if (kind == 2) { return 86; }
+  return 32;
+}
+fn enemy_health(wave: int, kind: int): int {
+  let base = 35 + wave * 13;
+  if (kind == 1) { return base; }
+  if (kind == 2) { return base * 2; }
+  return base * 3 / 4;
+}
+fn enemy_speed(kind: int): int {
+  if (kind == 1) { return 5; }
+  if (kind == 2) { return 3; }
+  return 7;
+}
+fn wave_size(wave: int): int { return 5 + wave * 2; }
+fn enemy_reward(kind: int): int { if (kind == 2) { return 14; } return 10; }
+fn hit_health(health: int, damage: int): int { return health - damage; }
+fn in_range(x: int, z: int, ex: int, ez: int, range: int): int {
+  let dx = x - ex;
+  let dz = z - ez;
+  if (dx * dx + dz * dz <= range * range) { return 1; }
+  return 0;
+}
+fn main(): int { return 0; }
+
+// Base economy: income per 10 seconds of an active wave and upgrade prices.
+fn mine_income(level: int): int { return level * 8; }
+fn mine_upgrade_cost(level: int): int { return level * 80; }
+fn fortify_cost(level: int): int { return level * 90; }
+fn base_max_health(level: int): int { return 20 + (level - 1) * 5; }
+
+// Different towers have different tactical effects.
+fn splash_radius(level: int): int { return 85 + level * 15; }
+fn splash_damage(damage: int): int { return damage / 2; }
+fn slow_duration(level: int): int { return 60 + level * 15; }
+fn slowed_speed(speed: int): int {
+  let slowed = speed * 3 / 5;
+  if (slowed < 1) { return 1; }
+  return slowed;
+}

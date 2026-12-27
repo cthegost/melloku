@@ -1,0 +1,25 @@
+{
+  "scope": "strict",
+  "manifestFiles": 21,
+  "target": "darwin-arm64",
+  "node": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "version": "v20.11.1"
+  },
+  "rustcVersion": "rustc 1.101.0 (4fe83d837 2026-12-22)\nbinary: rustc\ncommit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25\ncommit-date: 2026-12-22\nhost: aarch64-apple-darwin\nrelease: 1.101.0\nLLVM version: 23.1.8",
+  "rustFlags": [
+    "--edition=2021",
+    "-C",
+    "opt-level=3",
+    "-C",
+    "overflow-checks=yes"
+  ],
+  "pythonVersion": "3.14.6",
+  "kernelRelease": "27.3.0",
+  "fuel": 50000000,
+  "pollDeadlineMs": 60000,
+  "pollFlagInitial": 0,
+  "timestampUTC": "2026-12-27T10:26:45Z",
+  "historical": false
+}

@@ -1,0 +1,241 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.VibeError = void 0;
+exports.parseModule = parseModule;
+exports.compile = compile;
+exports.compileProject = compileProject;
+const check_1 = require("./check");
+const signatures_1 = require("../stdlib/signatures");
+const diagnostics_1 = require("./diagnostics");
+var diagnostics_2 = require("./diagnostics");
+Object.defineProperty(exports, "VibeError", { enumerable: true, get: function () { return diagnostics_2.VibeError; } });
+const keywords = new Set(['import', 'fn', 'let', 'return', 'if', 'else', 'while', 'true', 'false', 'int', 'bool', 'string', 'int_array']);
+function lex(source, file) {
+    const tokens = [];
+    let i = 0, line = 1, column = 1;
+    const advance = () => { const c = source[i++] ?? ''; if (c === '\n') {
+        line++;
+        column = 1;
+    }
+    else
+        column++; return c; };
+    while (i < source.length) {
+        const c = source[i] ?? '';
+        const loc = { file, line, column };
+        if (/\s/.test(c)) {
+            advance();
+            continue;
+        }
+        if (c === '/' && source[i + 1] === '/') {
+            while (i < source.length && source[i] !== '\n')
+                advance();
+            continue;
+        }
+        if (c === '"') {
+            advance();
+            let text = '';
+            let closed = false;
+            while (i < source.length) {
+                const ch = advance();
+                if (ch === '"') {
+                    closed = true;
+                    break;
+                }
+                if (ch === '\n' || ch === '\r')
+                    throw new diagnostics_1.VibeError(loc, 'Unterminated string literal');
+                if (ch === '\\') {
+                    const escapes = { 'n': '\n', 'r': '\r', 't': '\t', '\\': '\\', '"': '"' };
+                    const escaped = advance();
+                    const decoded = escapes[escaped];
+                    if (decoded === undefined)
+                        throw new diagnostics_1.VibeError(loc, `Invalid string escape \\${escaped}`);
+                    text += decoded;
+                }
+                else
+                    text += ch;
+            }
+            if (!closed)
+                throw new diagnostics_1.VibeError(loc, 'Unterminated string literal');
+            for (const point of text) {
+                const code = point.codePointAt(0);
+                if (code >= 0xD800 && code <= 0xDFFF)
+                    throw new diagnostics_1.VibeError(loc, 'Invalid Unicode scalar in string');
+            }
+            tokens.push({ text, loc, kind: 'string' });
+            continue;
+        }
+        if (/[A-Za-z_]/.test(c)) {
+            let text = '';
+            while (i < source.length && /[A-Za-z0-9_]/.test(source[i] ?? ''))
+                text += advance();
+            tokens.push({ text, loc, kind: 'id' });
+            continue;
+        }
+        if (/[0-9]/.test(c)) {
+            let text = '';
+            while (i < source.length && /[0-9]/.test(source[i] ?? ''))
+                text += advance();
+            tokens.push({ text, loc, kind: 'int' });
+            continue;
+        }
+        const pair = source.slice(i, i + 2);
+        if (['==', '!=', '<=', '>=', '&&', '||'].includes(pair)) {
+            advance();
+            advance();
+            tokens.push({ text: pair, loc, kind: 'symbol' });
+            continue;
+        }
+        if ('(){};,:=+-*/%!<>'.includes(c)) {
+            advance();
+            tokens.push({ text: c, loc, kind: 'symbol' });
+            continue;
+        }
+        throw new diagnostics_1.VibeError(loc, `Unexpected character ${JSON.stringify(c)}`);
+    }
+    tokens.push({ text: '<EOF>', loc: { file, line, column }, kind: 'eof' });
+    return tokens;
+}
+class Parser {
+    tokens;
+    i = 0;
+    constructor(tokens) {
+        this.tokens = tokens;
+    }
+    peek(offset = 0) { return this.tokens[this.i + offset] ?? this.tokens[this.tokens.length - 1]; }
+    take() { return this.tokens[this.i++]; }
+    match(text) { if (this.peek().kind === 'string' || this.peek().text !== text)
+        return false; this.take(); return true; }
+    expect(text) { const t = this.peek(); if (!this.match(text))
+        throw new diagnostics_1.VibeError(t.loc, `Expected '${text}', got '${t.text}'`); return t; }
+    id() { const t = this.peek(); if (t.kind !== 'id' || keywords.has(t.text))
+        throw new diagnostics_1.VibeError(t.loc, `Expected identifier, got '${t.text}'`); return this.take(); }
+    parse() { const imports = []; while (this.match('import')) {
+        const token = this.peek();
+        if (token.kind !== 'string')
+            throw new diagnostics_1.VibeError(token.loc, 'Expected import path string');
+        this.take();
+        if (!token.text || token.text.includes('\0'))
+            throw new diagnostics_1.VibeError(token.loc, 'Invalid import path');
+        this.expect(';');
+        imports.push({ path: token.text, loc: token.loc });
+    } const functions = []; while (this.peek().kind !== 'eof') {
+        const loc = this.expect('fn').loc;
+        const name = this.id().text;
+        this.expect('(');
+        const params = [];
+        if ((this.peek().kind === 'string' || this.peek().text !== ')')) {
+            do {
+                const param = this.id();
+                this.expect(':');
+                params.push({ name: param.text, type: this.type(), loc: param.loc });
+            } while (this.match(','));
+        }
+        this.expect(')');
+        this.expect(':');
+        const result = this.type();
+        functions.push({ name, params, result, body: this.block(), loc });
+    } return { imports, functions }; }
+    type() { const t = this.peek(); if (t.text !== 'int' && t.text !== 'bool' && t.text !== 'string' && t.text !== 'int_array')
+        throw new diagnostics_1.VibeError(t.loc, `Expected type, got '${t.text}'`); this.take(); return t.text; }
+    block() { this.expect('{'); const out = []; while ((this.peek().kind === 'string' || this.peek().text !== '}') && this.peek().kind !== 'eof')
+        out.push(this.stmt()); this.expect('}'); return out; }
+    stmt() {
+        const t = this.peek();
+        if (this.match('let')) {
+            const name = this.id().text;
+            this.expect('=');
+            const value = this.expr();
+            this.expect(';');
+            return { kind: 'let', name, value, loc: t.loc };
+        }
+        if (this.match('return')) {
+            const value = this.expr();
+            this.expect(';');
+            return { kind: 'return', value, loc: t.loc };
+        }
+        if (this.match('if')) {
+            this.expect('(');
+            const condition = this.expr();
+            this.expect(')');
+            const yes = this.block();
+            const no = this.match('else') ? this.block() : [];
+            return { kind: 'if', condition, yes, no, loc: t.loc };
+        }
+        if (this.match('while')) {
+            this.expect('(');
+            const condition = this.expr();
+            this.expect(')');
+            return { kind: 'while', condition, body: this.block(), loc: t.loc };
+        }
+        if (t.kind === 'id' && !keywords.has(t.text) && this.peek(1).text === '=') {
+            const name = this.take().text;
+            this.take();
+            const value = this.expr();
+            this.expect(';');
+            return { kind: 'assign', name, value, loc: t.loc };
+        }
+        const value = this.expr();
+        this.expect(';');
+        return { kind: 'expr', value, loc: t.loc };
+    }
+    expr(min = 0) { let left = this.unary(); const precedence = { '||': 1, '&&': 2, '==': 3, '!=': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }; while (this.peek().kind !== 'string' && (precedence[this.peek().text] ?? 0) > min) {
+        const op = this.take();
+        const right = this.expr(precedence[op.text]);
+        left = { kind: 'binary', op: op.text, left, right, loc: op.loc };
+    } return left; }
+    unary() { const t = this.peek(); if (this.match('!') || this.match('-'))
+        return { kind: 'unary', op: t.text, value: this.unary(), loc: t.loc }; if (this.match('(')) {
+        const e = this.expr();
+        this.expect(')');
+        return e;
+    } if (t.kind === 'string') {
+        this.take();
+        return { kind: 'literal', value: t.text, loc: t.loc };
+    } if (t.kind === 'int') {
+        this.take();
+        const value = Number(t.text);
+        if (!Number.isSafeInteger(value))
+            throw new diagnostics_1.VibeError(t.loc, 'Integer literal out of range');
+        return { kind: 'literal', value, loc: t.loc };
+    } if (this.match('true'))
+        return { kind: 'literal', value: true, loc: t.loc }; if (this.match('false'))
+        return { kind: 'literal', value: false, loc: t.loc }; const name = this.id().text; if (!this.match('('))
+        return { kind: 'var', name, loc: t.loc }; const args = []; if ((this.peek().kind === 'string' || this.peek().text !== ')')) {
+        do {
+            args.push(this.expr());
+        } while (this.match(','));
+    } this.expect(')'); return { kind: 'call', name, args, loc: t.loc }; }
+}
+function parseModule(source, file = '<input>') { return new Parser(lex(source, file)).parse(); }
+function compile(source, file = '<input>') { const unit = parseModule(source, file); if (unit.imports.length)
+    throw new diagnostics_1.VibeError(unit.imports[0].loc, 'Imports require a project loader'); const program = { functions: unit.functions }; (0, check_1.check)(program, signatures_1.standardSignatures, { file, line: 1, column: 1 }); return program; }
+// Resolution and reading are injected so compilation does not depend on a filesystem.
+function compileProject(entry, load, resolve) {
+    const visiting = new Set(), visited = new Set(), functions = [];
+    function visit(file, via) {
+        if (visiting.has(file))
+            throw new diagnostics_1.VibeError(via ?? { file, line: 1, column: 1 }, `Circular import '${file}'`);
+        if (visited.has(file))
+            return;
+        let source;
+        try {
+            source = load(file);
+        }
+        catch (error) {
+            if (!via)
+                throw error;
+            throw new diagnostics_1.VibeError(via, `Cannot read import '${file}': ${error instanceof Error ? error.message : String(error)}`);
+        }
+        visiting.add(file);
+        const unit = parseModule(source, file);
+        for (const dependency of unit.imports)
+            visit(resolve(file, dependency.path), dependency.loc);
+        functions.push(...unit.functions);
+        visiting.delete(file);
+        visited.add(file);
+    }
+    visit(entry);
+    const program = { functions };
+    (0, check_1.check)(program, signatures_1.standardSignatures, { file: entry, line: 1, column: 1 });
+    return program;
+}

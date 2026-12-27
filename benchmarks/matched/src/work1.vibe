@@ -1,0 +1,3 @@
+fn rec(n:int,x:int):int { if (n<=1) {return (x*7+n)%1000003;} return (rec(n-1,x+1)+rec(n-2,x+2))%1000003; }
+fn work(s:int):int {let x=s;let a=0; let i=0; while(i<300000){x=(x*17+13)%1000003; a=(a+x)%1000003; i=i+1;} return a;}
+fn main():int {return work(parse_int(read_line()));}

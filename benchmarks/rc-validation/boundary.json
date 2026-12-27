@@ -1,0 +1,117 @@
+[
+  {
+    "seed": 116,
+    "fuel": 0,
+    "result": "work1.vibe:2:21: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 1,
+    "result": "work1.vibe:2:29: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 2,
+    "result": "work1.vibe:2:38: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 3,
+    "result": "work1.vibe:2:47: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 4,
+    "result": "work1.vibe:2:63: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 5,
+    "result": "work1.vibe:2:84: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 6,
+    "result": "work1.vibe:2:101: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 7,
+    "result": "work1.vibe:2:47: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 1200004,
+    "result": "work1.vibe:2:109: Execution step limit exceeded"
+  },
+  {
+    "seed": 116,
+    "fuel": 1200005,
+    "result": "802046"
+  },
+  {
+    "seed": -9007199254740991,
+    "fuel": 50000000,
+    "result": "work1.vibe:2:67: Integer overflow"
+  },
+  {
+    "seed": 9007199254740991,
+    "fuel": 50000000,
+    "result": "work1.vibe:2:67: Integer overflow"
+  },
+  {
+    "seed": 529835250278881,
+    "fuel": 50000000,
+    "result": "913885"
+  },
+  {
+    "seed": -529835250278881,
+    "fuel": 50000000,
+    "result": "-889778"
+  },
+  {
+    "seed": 529835250278882,
+    "fuel": 50000000,
+    "result": "work1.vibe:2:67: Integer overflow"
+  },
+  {
+    "seed": -529835250278882,
+    "fuel": 50000000,
+    "result": "work1.vibe:2:67: Integer overflow"
+  },
+  {
+    "seed": -2147483649,
+    "fuel": 50000000,
+    "result": "-777690"
+  },
+  {
+    "seed": -2147483648,
+    "fuel": 50000000,
+    "result": "-232085"
+  },
+  {
+    "seed": 2147483647,
+    "fuel": 50000000,
+    "result": "710590"
+  },
+  {
+    "seed": 2147483648,
+    "fuel": 50000000,
+    "result": "256192"
+  },
+  {
+    "seed": -116,
+    "fuel": 50000000,
+    "result": "222064"
+  },
+  {
+    "seed": 0,
+    "fuel": 50000000,
+    "result": "512055"
+  },
+  {
+    "seed": 1,
+    "fuel": 50000000,
+    "result": "57657"
+  }
+]

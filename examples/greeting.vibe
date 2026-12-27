@@ -1,0 +1,6 @@
+fn main(): int {
+  print("Как тебя зовут?");
+  let name = read_line();
+  print("Привет, " + name + "!");
+  return 0;
+}

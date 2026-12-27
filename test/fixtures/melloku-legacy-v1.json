@@ -1,0 +1,104 @@
+{
+  "source": "fn work(a:int,b:int):int {let v=int_array_new(1);int_array_set(v,0,a+b);return int_array_get(v,0);} fn main():int {print(\"Привет, мир!\");print(work(40,2));return 0;}",
+  "file": "legacy-abi.vibe",
+  "artifact": {
+    "bytes": "AGFzbQEAAAABLAhgA3x8fwF8YAJ8fwF8YAF/AXxgAX8AYAAAYAR8fHx/AXxgAnx8AXxgAAF8ApgDGQR2aWJlA2FkZAAABHZpYmUDc3ViAAAEdmliZQNtdWwAAAR2aWJlA2RpdgAABHZpYmUDcmVtAAAEdmliZQNuZWcAAQR2aWJlBXByaW50AAEEdmliZQpwcmludF9ib29sAAEEdmliZQxwcmludF9zdHJpbmcAAQR2aWJlBmNvbmNhdAAABHZpYmUJc3RyaW5nX2VxAAAEdmliZQlyZWFkX2xpbmUAAgR2aWJlBWVudGVyAAMEdmliZQRleGl0AAQEdmliZQlwYXJzZV9pbnQAAQR2aWJlDXRvX3N0cmluZ19pbnQAAQR2aWJlDnRvX3N0cmluZ19ib29sAAEEdmliZQZpc19pbnQAAQR2aWJlDXN0cmluZ19sZW5ndGgAAQR2aWJlDHN0cmluZ19zbGljZQAFBHZpYmUNaW50X2FycmF5X25ldwABBHZpYmUQaW50X2FycmF5X2xlbmd0aAABBHZpYmUNaW50X2FycmF5X2dldAAABHZpYmUNaW50X2FycmF5X3NldAAFBHZpYmUHc3RlcF92MQADAwMCBgcHIAMEbWFpbgAaCXZpYmVfd29yawAZCXZpYmVfbWFpbgAaCqQEAsMCAgZ8AX8DQCAIQQBGBEBBABAYRAAAAAAAAPA/IQNBASEICyAIQQFGBEAgA0EBEBQhA0ECIQgLIAhBAkYEQCADIQJBAyEICyAIQQNGBEBBAhAYIAIhA0EEIQgLIAhBBEYEQEQAAAAAAAAAACEEQQUhCAsgCEEFRgRAIAAhBUEGIQgLIAhBBkYEQCABIQZBByEICyAIQQdGBEAgBSAGoCEHIAeZRP///////z9DZQR8IAdEAAAAAAAAAACgBSAFIAZBAxAACyEFQQghCAsgCEEIRgRAIAMgBCAFQQQQFyEDQQkhCAsgCEEJRgRAQQohCAsgCEEKRgRAQQUQGCACIQNBCyEICyAIQQtGBEBEAAAAAAAAAAAhBEEMIQgLIAhBDEYEQCADIARBBhAWIQNBDSEICyAIQQ1GBEAgAw9BDiEICwALAAvcAQIDfAF/A0AgA0EARgRAQQcQGEQAAAAAAAAAACEAQQEhAwsgA0EBRgRAIABBCBAIIQBBAiEDCyADQQJGBEBBAyEDCyADQQNGBEBBCRAYRAAAAAAAAERAIQBBBCEDCyADQQRGBEBEAAAAAAAAAEAhAUEFIQMLIANBBUYEQEEKEAwgACABEBkQDSEAQQYhAwsgA0EGRgRAIABBCxAGIQBBByEDCyADQQdGBEBBCCEDCyADQQhGBEBBDBAYRAAAAAAAAAAAIQBBCSEDCyADQQlGBEAgAA9BCiEDCwALAAs=",
+    "locations": [
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 27
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 33
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 50
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 69
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 50
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 73
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 80
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 116
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 116
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 138
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 144
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 138
+      },
+      {
+        "file": "legacy-abi.vibe",
+        "line": 1,
+        "column": 156
+      }
+    ],
+    "strings": [
+      "Привет, мир!"
+    ],
+    "functions": [
+      {
+        "name": "work",
+        "params": [
+          "int",
+          "int"
+        ],
+        "result": "int"
+      },
+      {
+        "name": "main",
+        "params": [],
+        "result": "int"
+      }
+    ]
+  },
+  "nativeSHA": {
+    "stock": "b87dbe422a170b109718437170ca1e0010bfe003f0df4b55770052200e015cc3",
+    "s1": "44d0ff0d3f396d1f5d2da0b5ed18cc5e3827cd60a6af6125975a490466d1717f"
+  },
+  "hostFiles": {
+    "wasm/host.js": "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.createWasmRuntime = createWasmRuntime;\nexports.runWasm = runWasm;\nconst conversion_1 = require(\"../runtime/conversion\");\nconst int_array_1 = require(\"../runtime/int-array\");\nconst strings_1 = require(\"../runtime/strings\");\nconst limits_1 = require(\"../runtime/limits\");\nconst diagnostics_1 = require(\"../compiler/diagnostics\");\nfunction createWasmRuntime(artifact, write, readLine, options) {\n    const loc = (id) => { const found = artifact.locations[id]; if (!found)\n        throw new Error(`Unknown WASM location ${id}`); return found; };\n    const checked = (value, id) => { if (!Number.isSafeInteger(value))\n        throw new diagnostics_1.VibeError(loc(id), 'Integer overflow'); return Object.is(value, -0) ? 0 : value; };\n    const arrays = [];\n    const array = (id) => { const value = arrays[id]; if (!value)\n        throw new Error(`Unknown WASM array ${id}`); return value; };\n    const strings = [...artifact.strings], literalCount = strings.length;\n    let depth = 1, active = false;\n    // Imports run only during a call to a trusted VIBE-compiled export (no start section).\n    let budget;\n    const intern = (value) => { const handle = strings.length; strings.push(value); return handle; };\n    const stringify = (value, id) => { budget.string(value.length, loc(id)); return intern(value); };\n    const text = (id) => { const v = strings[id]; if (v === undefined)\n        throw new Error(`Unknown WASM string ${id}`); return v; };\n    const vibe = {\n        add: (a, b, id) => checked(a + b, id), sub: (a, b, id) => checked(a - b, id), mul: (a, b, id) => checked(a * b, id),\n        div: (a, b, id) => { if (b === 0)\n            throw new diagnostics_1.VibeError(loc(id), 'Division by zero'); return checked(Math.trunc(a / b), id); },\n        rem: (a, b, id) => { if (b === 0)\n            throw new diagnostics_1.VibeError(loc(id), 'Division by zero'); return checked(a % b, id); },\n        neg: (a, id) => checked(-a, id), print: (a, id) => { budget.writeLine(String(a), write, loc(id)); return a; },\n        print_bool: (a, id) => { budget.writeLine(a === 0 ? 'false' : 'true', write, loc(id)); return a; },\n        print_string: (a, id) => { budget.writeLine(text(a), write, loc(id)); return a; },\n        concat: (a, b, id) => intern(budget.concat(text(a), text(b), loc(id))),\n        string_eq: (a, b, _id) => Number(text(a) === text(b)),\n        read_line: (id) => intern(budget.readText(readLine, loc(id))),\n        int_array_new: (size, id) => { const value = new int_array_1.VibeIntArray(size, loc(id), budget); const handle = arrays.length; arrays.push(value); return handle; },\n        int_array_length: (a, _id) => array(a).length(),\n        int_array_get: (a, index, id) => array(a).get(index, loc(id)),\n        int_array_set: (a, index, value, id) => array(a).set(index, value, loc(id)),\n        string_length: (a, _id) => (0, strings_1.stringLength)(text(a)),\n        string_slice: (a, start, end, id) => intern((0, strings_1.stringSlice)(text(a), start, end, loc(id), budget)),\n        is_int: (a, _id) => Number((0, conversion_1.isInteger)(text(a))),\n        parse_int: (a, id) => (0, conversion_1.parseInteger)(text(a), loc(id)),\n        to_string_int: (a, id) => stringify(String(a), id),\n        to_string_bool: (a, id) => stringify(a === 0 ? 'false' : 'true', id),\n        enter: (id) => { if (depth >= limits_1.MAX_CALL_DEPTH)\n            throw new diagnostics_1.VibeError(loc(id), 'Call depth limit exceeded'); depth++; },\n        exit: () => { depth--; },\n        step_v1: (id) => budget.step(loc(id)),\n    };\n    const module = new WebAssembly.Module(artifact.bytes);\n    // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.\n    if (!WebAssembly.Module.imports(module).some(i => i.kind === 'function' && i.module === 'vibe' && i.name === 'step_v1'))\n        throw new Error('Unmetered VIBE WASM: rebuild this artifact from source');\n    const instance = new WebAssembly.Instance(module, { vibe });\n    function validateResult(value) { if (typeof value !== 'number' || !Number.isSafeInteger(value))\n        throw new Error('WASM function returned an invalid int'); return Object.is(value, -0) ? 0 : value; }\n    function invoke(exportName, args) {\n        const fn = instance.exports[exportName];\n        if (typeof fn !== 'function')\n            throw new Error(`Missing WASM export '${exportName}'`);\n        if (active)\n            throw new Error('Reentrant VIBE WASM invocation is not allowed');\n        active = true;\n        try {\n            budget = new limits_1.ExecutionBudget(options);\n            const value = validateResult(fn(...args));\n            budget.check(artifact.locations[0] ?? { file: '<wasm>', line: 1, column: 1 });\n            return value;\n        }\n        finally {\n            arrays.length = 0;\n            strings.length = literalCount;\n            depth = 1;\n            active = false;\n        }\n    }\n    return {\n        runMain: () => invoke('main', []),\n        callInt: (name, args) => {\n            const signature = artifact.functions?.find(fn => fn.name === name);\n            if (!signature || signature.result !== 'int' || signature.params.some(p => p !== 'int'))\n                throw new Error(`No exported int function '${name}'`);\n            if (args.length !== signature.params.length)\n                throw new Error(`Function '${name}' expects ${signature.params.length} arguments, got ${args.length}`);\n            if (!args.every(Number.isSafeInteger))\n                throw new Error(`Function '${name}' requires safe integer arguments`);\n            return invoke(`vibe_${name}`, args);\n        },\n    };\n}\nfunction runWasm(artifact, write, readLine, options) {\n    return createWasmRuntime(artifact, write, readLine, options).runMain();\n}\n",
+    "runtime/limits.js": "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.ExecutionBudget = exports.DEFAULT_EXECUTION_LIMITS = exports.MAX_CALL_DEPTH = void 0;\nexports.executionOptionsFromEnv = executionOptionsFromEnv;\nconst diagnostics_1 = require(\"../compiler/diagnostics\");\n// Includes main; native functions do not consume a VIBE call frame.\nexports.MAX_CALL_DEPTH = 256;\nexports.DEFAULT_EXECUTION_LIMITS = Object.freeze({\n    maxSteps: 5_000_000,\n    maxAllocationBytes: 64 * 1024 * 1024,\n    maxOutputBytes: 1024 * 1024,\n});\nfunction executionLimit(name, value) {\n    if (!Number.isSafeInteger(value) || value < 0)\n        throw new RangeError(name + ' must be a non-negative safe integer');\n    return value;\n}\n/** Parse CLI/portable runner limits without depending on Node in the browser host. */\nfunction executionOptionsFromEnv(env) {\n    function read(name) {\n        const raw = env[name];\n        if (raw === undefined)\n            return undefined;\n        if (!/^\\d+$/.test(raw))\n            throw new RangeError(name + ' must contain decimal digits');\n        return executionLimit(name, Number(raw));\n    }\n    return {\n        maxSteps: read('VIBE_MAX_STEPS'), maxAllocationBytes: read('VIBE_MAX_ALLOCATION_BYTES'),\n        maxOutputBytes: read('VIBE_MAX_OUTPUT_BYTES'), timeoutMs: read('VIBE_TIMEOUT_MS'),\n    };\n}\n/** Logical payload bytes, not a process heap limit. Native callbacks are trusted. */\nclass ExecutionBudget {\n    steps;\n    allocation;\n    output;\n    interruptible;\n    until;\n    signal;\n    cancelFlag;\n    constructor(options = {}) {\n        this.steps = executionLimit('maxSteps', options.maxSteps ?? exports.DEFAULT_EXECUTION_LIMITS.maxSteps);\n        this.allocation = executionLimit('maxAllocationBytes', options.maxAllocationBytes ?? exports.DEFAULT_EXECUTION_LIMITS.maxAllocationBytes);\n        this.output = executionLimit('maxOutputBytes', options.maxOutputBytes ?? exports.DEFAULT_EXECUTION_LIMITS.maxOutputBytes);\n        this.interruptible = options.signal !== undefined || options.cancelFlag !== undefined || options.timeoutMs !== undefined;\n        this.signal = options.signal;\n        if (options.cancelFlag !== undefined) {\n            const flag = options.cancelFlag;\n            if (!(flag instanceof Int32Array) || flag.length < 1 || typeof SharedArrayBuffer === 'undefined' || !(flag.buffer instanceof SharedArrayBuffer))\n                throw new TypeError('cancelFlag must be a non-empty shared Int32Array');\n            this.cancelFlag = flag;\n        }\n        if (options.timeoutMs !== undefined)\n            this.until = performance.now() + executionLimit('timeoutMs', options.timeoutMs);\n    }\n    check(loc) {\n        if (this.signal?.aborted || (this.cancelFlag && Atomics.load(this.cancelFlag, 0) !== 0))\n            throw new diagnostics_1.VibeError(loc, 'Execution cancelled');\n        if (this.until !== undefined && performance.now() >= this.until)\n            throw new diagnostics_1.VibeError(loc, 'Execution deadline exceeded');\n    }\n    step(loc) {\n        if (this.interruptible)\n            this.check(loc);\n        if (this.steps === 0)\n            throw new diagnostics_1.VibeError(loc, 'Execution step limit exceeded');\n        this.steps--;\n    }\n    reserve(bytes, loc) {\n        if (bytes > this.allocation)\n            throw new diagnostics_1.VibeError(loc, 'Execution allocation limit exceeded');\n        this.allocation -= bytes;\n    }\n    string(units, loc) { this.reserve(16 + 2 * units, loc); }\n    concat(a, b, loc) {\n        this.string(a.length + b.length, loc);\n        return a + b;\n    }\n    /** Count UTF-8 bytes incl LF without constructing an oversized encoded buffer. */\n    writeLine(value, write, loc) {\n        this.check(loc);\n        if (value.length + 1 > this.output)\n            throw new diagnostics_1.VibeError(loc, 'Execution output limit exceeded');\n        let bytes = 1;\n        for (let i = 0; i < value.length; i++) {\n            const c = value.charCodeAt(i);\n            if (c <= 0x7f)\n                bytes++;\n            else if (c <= 0x7ff)\n                bytes += 2;\n            else if (c >= 0xd800 && c <= 0xdbff && i + 1 < value.length && value.charCodeAt(i + 1) >= 0xdc00 && value.charCodeAt(i + 1) <= 0xdfff) {\n                bytes += 4;\n                i++;\n            }\n            else\n                bytes += 3;\n            if (bytes > this.output)\n                throw new diagnostics_1.VibeError(loc, 'Execution output limit exceeded');\n        }\n        this.check(loc);\n        this.output -= bytes;\n        write(value + '\\n');\n        this.check(loc);\n    }\n    readText(read, loc) {\n        this.check(loc);\n        if (!read)\n            throw new diagnostics_1.VibeError(loc, 'Input is unavailable');\n        let value;\n        try {\n            value = read();\n        }\n        catch (error) {\n            if (error instanceof diagnostics_1.VibeError)\n                throw error;\n            throw new diagnostics_1.VibeError(loc, error instanceof Error ? error.message : String(error));\n        }\n        this.check(loc);\n        this.string(value.length, loc);\n        return value;\n    }\n}\nexports.ExecutionBudget = ExecutionBudget;\n",
+    "runtime/conversion.js": "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.isInteger = isInteger;\nexports.parseInteger = parseInteger;\nconst diagnostics_1 = require(\"../compiler/diagnostics\");\n// One implementation defines the acceptance criteria for validation and parsing.\nfunction parse(text) {\n    const negative = text.startsWith('-');\n    const digits = negative ? text.slice(1) : text;\n    if (digits.length === 0 || /[^0-9]/.test(digits))\n        return { ok: false, reason: 'Invalid integer format' };\n    const magnitude = digits.replace(/^0+/, '') || '0';\n    const max = '9007199254740991';\n    if (magnitude.length > max.length || (magnitude.length === max.length && magnitude > max))\n        return { ok: false, reason: 'Integer out of range' };\n    const value = Number(magnitude);\n    return { ok: true, value: negative && value !== 0 ? -value : value };\n}\nfunction isInteger(text) { return parse(text).ok; }\nfunction parseInteger(text, loc) {\n    const result = parse(text);\n    if (!result.ok)\n        throw new diagnostics_1.VibeError(loc, result.reason);\n    return result.value;\n}\n",
+    "runtime/strings.js": "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.stringLength = stringLength;\nexports.stringSlice = stringSlice;\nconst diagnostics_1 = require(\"../compiler/diagnostics\");\n// VIBE strings are Unicode scalar sequences, not UTF-16 code units.\nfunction stringLength(value) { let count = 0; for (const _point of value)\n    count++; return count; }\nfunction stringSlice(value, start, end, loc, budget) {\n    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end > value.length)\n        throw new diagnostics_1.VibeError(loc, 'String slice indices out of bounds');\n    let scalar = 0, offset = 0, begin = 0;\n    while (scalar < end && offset < value.length) {\n        if (scalar === start)\n            begin = offset;\n        offset += value.codePointAt(offset) > 0xffff ? 2 : 1;\n        scalar++;\n    }\n    if (scalar !== end)\n        throw new diagnostics_1.VibeError(loc, 'String slice indices out of bounds');\n    if (start === end)\n        begin = offset;\n    budget?.string(offset - begin, loc);\n    return value.slice(begin, offset);\n}\n",
+    "runtime/int-array.js": "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.VibeIntArray = exports.MAX_INT_ARRAY_LENGTH = void 0;\nconst diagnostics_1 = require(\"../compiler/diagnostics\");\n// A fixed upper bound makes allocation failures deterministic across executors.\nexports.MAX_INT_ARRAY_LENGTH = 1_000_000;\nclass VibeIntArray {\n    values;\n    constructor(length, loc, budget) {\n        if (!Number.isSafeInteger(length) || length < 0 || length > exports.MAX_INT_ARRAY_LENGTH)\n            throw new diagnostics_1.VibeError(loc, `Array length must be between 0 and ${exports.MAX_INT_ARRAY_LENGTH}`);\n        budget?.reserve(16 + length * 8, loc);\n        this.values = Array(length).fill(0);\n    }\n    length() { return this.values.length; }\n    index(index, loc) { if (!Number.isSafeInteger(index) || index < 0 || index >= this.values.length)\n        throw new diagnostics_1.VibeError(loc, `Array index ${index} out of bounds (length ${this.values.length})`); return index; }\n    get(index, loc) { return this.values[this.index(index, loc)]; }\n    set(index, value, loc) { const i = this.index(index, loc); if (!Number.isSafeInteger(value))\n        throw new diagnostics_1.VibeError(loc, 'Array value must be an integer'); this.values[i] = value; return value; }\n}\nexports.VibeIntArray = VibeIntArray;\n",
+    "compiler/diagnostics.js": "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.VibeError = void 0;\nclass VibeError extends Error {\n    location;\n    constructor(location, message) {\n        super(`${location.file}:${location.line}:${location.column}: ${message}`);\n        this.location = location;\n        this.name = 'VibeError';\n    }\n}\nexports.VibeError = VibeError;\n"
+  }
+}

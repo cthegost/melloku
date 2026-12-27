@@ -1,0 +1,206 @@
+import type { IRProgram, IRFunction, Instruction } from '../ir';
+import type { Location, VibeType } from '../compiler';
+import { VibeError } from '../compiler/diagnostics';
+import { prove } from './interval';
+import { readMellokuEnvironment } from '../runtime/limits';
+
+type Item = { f:IRFunction; id:number };
+export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1' }>;
+export function nativeBuildOptionsFromEnv(env:Readonly<Record<string,string|undefined>>):NativeBuildOptions {
+  const option=readMellokuEnvironment(env,'VIBE_NATIVE_OPTIMIZATION');
+  if(option===undefined)return {};
+  const {name,value}=option;
+  if(value!=='stock'&&value!=='s1')throw new RangeError(name+' must be stock or s1');
+  return {optimization:value};
+}
+type EmitFlavor = Readonly<{suffix?:string;calleeSuffix?:string;quiet?:boolean;proofs?:ReadonlySet<number>}>;
+const primitive=new Set<VibeType>(['int','bool','int_array']);
+const builtinNames=new Set(['print','int_array_new','int_array_length','int_array_get','int_array_set']);
+const binaryMath:Readonly<Record<string,string>>={'+':'v_add','-':'v_sub','*':'v_mul','/':'v_div','%':'v_rem'};
+const comparisons=new Set(['<','>','<=','>=','==','!=']);
+const nativeBuiltins:Readonly<Record<string,string>>={
+  int_array_new:'v_array_new',int_array_length:'v_array_length',int_array_get:'v_array_get',int_array_set:'v_array_set'
+};
+const MAX_FUNCTIONS=64, MAX_INSTRUCTIONS=20_000, MAX_FUNCTION_INSTRUCTIONS=2_048;
+const MAX_FRAME_VALUES=256, MAX_C_BYTES=4*1024*1024;
+function requireCondition(condition:unknown,message:string):asserts condition {
+  if(!condition)throw new Error(message);
+}
+function unsupported(loc:Location,message:string):never {throw new VibeError(loc,'AOT unsupported: '+message);}
+function limit(loc:Location,message:string):never {throw new VibeError(loc,'AOT compilation limit exceeded: '+message);}
+const ident=(id:number):string=>'fn_'+id;
+function integer(value:number|boolean|string,loc:Location):string {
+  const num=typeof value==='boolean'?Number(value):value;
+  requireCondition(typeof num==='number' && Number.isSafeInteger(num),'Invalid checked IR constant at '+loc.file);
+  return num<0?'(-INT64_C('+String(-num)+'))':'INT64_C('+String(num)+')';
+}
+function cString(value:string):string {
+  // Octal escapes for every UTF-8 byte; paths cannot introduce C syntax.
+  return '"'+[...Buffer.from(value,'utf8')].map(b=>'\\'+b.toString(8).padStart(3,'0')).join('')+'"';
+}
+
+/**
+ * Experimental C17 lowering for the selected export and its transitive callees.
+ * Accept only trusted IR produced by lower() after the existing compiler checks.
+ * This is not a verifier for hand-crafted IR and not a sandbox for arbitrary C.
+ */
+export function emitNativeC(program:IRProgram,entryName:string,options:NativeBuildOptions={}):string {
+  const optimization=options.optimization??'stock';
+  if(optimization!=='stock'&&optimization!=='s1')throw new RangeError('Invalid native optimization mode');
+  requireCondition(program.meteringVersion===1,'Rebuild unmetered VIBE IR');
+  const byName=new Map<string,Item>();
+  for(const [id,f] of program.functions.entries()){
+    requireCondition(!byName.has(f.name),'Duplicate checked IR function');byName.set(f.name,{f,id});
+  }
+  const start=byName.get(entryName);
+  if(!start)throw new Error('AOT requires an exported int function with int arguments: '+entryName);
+  if(start.f.result!=='int'||start.f.params.some(t=>t!=='int'))unsupported(start.f.loc,'AOT requires an exported int function with int arguments');
+  const selected=new Map<string,Item>();let instructions=0;
+  function visit(item:Item):void {
+    const {f}=item;
+    if(selected.has(f.name))return;
+    if(selected.size>=MAX_FUNCTIONS)limit(f.loc,'too many reachable functions');
+    selected.set(f.name,item);
+    if(f.code.length>MAX_FUNCTION_INSTRUCTIONS || instructions+f.code.length>MAX_INSTRUCTIONS)limit(f.loc,'too many IR instructions');
+    instructions+=f.code.length;
+    requireCondition(f.params.length<=f.locals.length && f.steps.length<=f.code.length,'Invalid checked IR locals or metering');
+    if(f.locals.length>MAX_FRAME_VALUES)limit(f.loc,'too many locals');
+    if(![...f.params,...f.locals,f.result].every(t=>primitive.has(t)))unsupported(f.loc,'string types are outside the int/bool/array subset');
+    // Reject unsupported operations in the selected functions, including dead branches.
+    for(const ins of f.code){
+      if(ins.op==='const'&&!primitive.has(ins.type))unsupported(ins.loc,'string literal');
+      if((ins.op==='binary'||ins.op==='unary')&&(!primitive.has(ins.operandType)||!primitive.has(ins.resultType)||ins.operandType==='int_array'))unsupported(ins.loc,'operator on '+ins.operandType);
+      if(ins.op==='call'){
+        if(![...ins.argumentTypes,ins.resultType].every(t=>primitive.has(t)))unsupported(ins.loc,'string I/O or string operation');
+        if(builtinNames.has(ins.name)){
+          if(ins.name==='print'&&ins.argumentTypes[0]!=='int'&&ins.argumentTypes[0]!=='bool')unsupported(ins.loc,'print type');
+        }else{
+          const callee=byName.get(ins.name);
+          if(!callee)unsupported(ins.loc,'unknown callee '+ins.name);
+          visit(callee);
+        }
+      }
+    }
+  }
+  visit(start);
+  const locations:Location[]=[], ids=new Map<string,number>();let locationBytes=0;
+  function loc(l:Location):number {
+    requireCondition(typeof l.file==='string' && !l.file.includes('\0') && Number.isSafeInteger(l.line) && l.line>0 && l.line<=0xffffffff && Number.isSafeInteger(l.column) && l.column>0 && l.column<=0xffffffff,'Invalid IR source location');
+    const key=JSON.stringify(l);const saved=ids.get(key);if(saved!==undefined)return saved;
+    const bytes=Buffer.byteLength(l.file);
+    if(bytes>4_096||locationBytes+bytes*4>MAX_C_BYTES/2)limit(l,'source map is too large');
+    locationBytes+=bytes*4;
+    const id=locations.length;ids.set(key,id);locations.push(l);return id;
+  }
+  function emit(item:Item,flavor:EmitFlavor={}):{signature:string;body:string} {
+    const {f,id}=item, labels=new Map<number,number>();
+    f.code.forEach((v,i)=>{if(v.op==='label')labels.set(v.label,i);});
+    const target=(label:number):number=>{const t=labels.get(label);requireCondition(t!==undefined,'Invalid IR branch');return t;};
+    const height=new Map<number,number>(), pending:[number,number][]=[[0,0]];
+    let max=1;
+    while(pending.length){
+      const [i,h]=pending.pop()!;
+      requireCondition(i>=0&&i<f.code.length,'IR fallthrough');
+      if(height.has(i)){requireCondition(height.get(i)===h,'IR stack height mismatch');continue;}
+      height.set(i,h);const v=f.code[i]!;let delta=0;
+      if(v.op==='const'||v.op==='load')delta=1;
+      else if(v.op==='store'||v.op==='pop'||v.op==='return'||v.op==='jump_if_true'||v.op==='jump_if_false'||v.op==='binary')delta=-1;
+      else if(v.op==='call')delta=1-v.argumentTypes.length;
+      const next=h+delta;requireCondition(next>=0,'IR stack underflow');
+      max=Math.max(max,h,next);
+      if(f.locals.length+max>MAX_FRAME_VALUES)limit(f.loc,'native frame is too large');
+      if(v.op==='return'){requireCondition(h===1,'Invalid IR return stack');continue;}
+      if(v.op==='jump')pending.push([target(v.label),next]);
+      else {pending.push([i+1,next]);if(v.op==='jump_if_true'||v.op==='jump_if_false')pending.push([target(v.label),next]);}
+    }
+    const l=(i:number)=>'l_'+i, s=(i:number)=>'s_'+i;
+    const signature='static vi '+ident(id)+(flavor.suffix??'')+'(VCtx *c'+f.params.map((_,n)=>', vi '+l(n)).join('')+')';
+    const code=[signature+' {', ...f.locals.slice(f.params.length).map((_,i)=>'  vi '+l(i+f.params.length)+'=0;'), ...Array.from({length:max},(_,i)=>'  vi '+s(i)+'=0;')];
+    f.code.forEach((v:Instruction,i:number)=>{
+      const h=height.get(i);if(h===undefined)return;const pos=loc(v.loc);
+      code.push('L_'+i+': ;');const step=f.steps[i];if(step)code.push('  '+(flavor.quiet?'v_step_quiet':'v_step')+'(c,'+loc(step)+');');
+      const append=(line:string)=>code.push('  '+line), lhs=s(h-2),rhs=s(h-1);
+      switch(v.op){
+        case 'const':append(s(h)+'='+integer(v.value,v.loc)+';');break;
+        case 'load':case 'store':{
+          requireCondition(Number.isSafeInteger(v.slot)&&v.slot>=0&&v.slot<f.locals.length,'Invalid IR local slot');
+          if(v.op==='load')append(s(h)+'='+l(v.slot)+';');else append(l(v.slot)+'='+rhs+';');break;
+        }
+        case 'pop':case 'label':break;
+        case 'return':append('return '+rhs+';');return;
+        case 'unary':
+          if(v.operator==='-')append(rhs+'=v_neg(c,'+rhs+','+pos+');');
+          else if(v.operator==='!')append(rhs+'=!'+rhs+';');
+          else unsupported(v.loc,'unary '+v.operator);break;
+        case 'binary':{
+          const math=binaryMath[v.operator];
+          if(flavor.proofs?.has(i)){
+            // prove() uses the full mathematical BigInt bounds, with the
+            // entry guard below. Never turn unproved arithmetic into C UB.
+            requireCondition(v.operandType==='int' && v.resultType==='int' && ['+','-','*'].includes(v.operator),'Invalid native arithmetic proof');
+            append(lhs+'='+lhs+v.operator+rhs+';');
+          }else if(Object.hasOwn(binaryMath,v.operator)&&math)append(lhs+'='+math+'(c,'+lhs+','+rhs+','+pos+');');
+          else if(comparisons.has(v.operator))append(lhs+'=('+lhs+v.operator+rhs+');');
+          else unsupported(v.loc,'binary '+v.operator);break;
+        }
+        case 'jump':append('goto L_'+target(v.label)+';');return;
+        case 'jump_if_true':case 'jump_if_false':
+          append('if('+(v.op==='jump_if_false'?'!':'')+rhs+')goto L_'+target(v.label)+';');break;
+        case 'call':{
+          const count=v.argumentTypes.length,base=h-count;requireCondition(base>=0,'Invalid IR call stack');
+          const tail=Array.from({length:count},(_,n)=>','+s(base+n)).join('');
+          if(builtinNames.has(v.name)){
+            const fn=v.name==='print'?(v.argumentTypes[0]==='int'?'v_print_int':'v_print_bool'):nativeBuiltins[v.name];
+            requireCondition(fn!==undefined,'Invalid native builtin');append(s(base)+'='+fn+'(c'+tail+','+pos+');');
+          }else{
+            const callee=selected.get(v.name);requireCondition(callee!==undefined,'Missing native callee');
+            requireCondition(count===callee.f.params.length,'Invalid IR argument count');
+            append('v_enter(c,'+pos+');');append(s(base)+'='+ident(callee.id)+(flavor.calleeSuffix??'')+'(c'+tail+');');append('v_exit(c);');
+          }break;
+        }
+      }
+      requireCondition(height.has(i+1),'IR unexpected successor');
+    });
+    code.push('}');return {signature,body:code.join('\n')};
+  }
+  const funcs=[...selected.values()].map(item=>emit(item)),exitLoc=loc(start.f.loc);
+  const rows=locations.map(l=>'  {'+cString(l.file)+', '+l.line+', '+l.column+'}').join(',\n');
+  const body=[
+    '/* Generated from trusted checked VIBE IR. */','#include "runtime.h"',
+    funcs.map(f=>f.signature+';').join('\n'),funcs.map(f=>f.body).join('\n\n'),
+    'static const struct { const char *file; unsigned line,column; } positions[]={\n'+rows+'\n};',
+    '#define VIBE_ARGUMENT_COUNT '+start.f.params.length,
+    '#define VIBE_EXIT_LOCATION '+exitLoc,
+    'static vi vibe_entry(VCtx *c, const vi *args) {return '+ident(start.id)+'(c'+start.f.params.map((_,n)=>',args['+n+']').join('')+');}',
+    '#include "runner.h"',''
+  ].join('\n');
+  if(Buffer.byteLength(body)>MAX_C_BYTES)limit(start.f.loc,'generated C is too large');
+  if(optimization==='stock')return body;
+  // Quiet functions are reachable only via the single validated context
+  // selection before effects; no copying fuel into a separate frame/loop.
+  const quiet=[...selected.values()].map(item=>emit(item,{suffix:'_q',calleeSuffix:'_q',quiet:true}));
+  // A proof is intentionally scoped to the entry function. Its recursive
+  // and nested calls target ordinary quiet variants, not the narrow clone.
+  const proofs=prove(start.f,true);
+  const narrow=proofs.size?emit(start,{suffix:'_rq',calleeSuffix:'_q',quiet:true,proofs}):undefined;
+  const clones=narrow?[...quiet,narrow]:quiet;
+  const generated=clones.map(f=>f.signature+';').join('\n')+'\n'+clones.map(f=>f.body).join('\n\n')+'\n';
+  const positionMarker='static const struct { const char *file; unsigned line,column; } positions[]=';
+  const args=start.f.params.map((_,n)=>',args['+n+']').join('');
+  const original='static vi vibe_entry(VCtx *c, const vi *args) {return '+ident(start.id)+'(c'+args+');}';
+  const rangeGuard=start.f.params.map((_,n)=>'args['+n+']>= -INT64_C(2147483648) && args['+n+']<= INT64_C(2147483647)').join(' && ')||'true';
+  const entry=[
+    'static vi vibe_entry(VCtx *c, const vi *args) {',
+    ' if(c->options_valid && !c->cancel_flag && !c->has_deadline){',
+    ...(narrow?['  if('+rangeGuard+')return '+ident(start.id)+'_rq(c'+args+');']:[]),
+    '  return '+ident(start.id)+'_q(c'+args+');',
+    ' }',
+    ' return '+ident(start.id)+'(c'+args+');',
+    '}'
+  ].join('\n');
+  requireCondition(body.includes(positionMarker)&&body.includes(original),'Invalid native emitted entry boilerplate');
+  const specialized=body.replace(positionMarker,generated+positionMarker).replace(original,entry);
+  // Cloning does not shrink the accepted program envelope. Oversized
+  // specialized output falls back before any compilation or source effect.
+  return Buffer.byteLength(specialized)>MAX_C_BYTES?body:specialized;
+}

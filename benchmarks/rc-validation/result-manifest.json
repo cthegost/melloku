@@ -1,0 +1,34 @@
+{
+  "files": {
+    "boundary.json": {
+      "bytes": 2154,
+      "sha256": "475e06eea2c0d8d322931c353afbc50fd198e7ef81b17b6ede39cf0ab1e766af"
+    },
+    "builds.json": {
+      "bytes": 1138,
+      "sha256": "acf6cbb4b9afa64e4a2fd685190a097c4cf0a18383557972828b5d098c6f3249"
+    },
+    "confirm.json": {
+      "bytes": 136328,
+      "sha256": "fdbbb0381227bac1133a4b8be8c38ef7bff432becfd7b47801243fe0468d7727"
+    },
+    "independent-verification.json": {
+      "bytes": 1749,
+      "sha256": "44d7651668352e4a9419f7d14aee7e6305b78046325de7417d476c8b6f925a8e"
+    },
+    "polled.json": {
+      "bytes": 13403,
+      "sha256": "5a3a966a86a54d8f3cc20e96c6a6a5e3e66962020c86948acf17683a631cf67a"
+    },
+    "run-info.json": {
+      "bytes": 689,
+      "sha256": "9f1dfd361413760273f58a82096de616689564eae39a6f23d9e819196131e2d5"
+    },
+    "verified-summary.json": {
+      "bytes": 1706,
+      "sha256": "9c509133b5265ba1e13fed47f976f926ae8adfef2e1942eaf12332370708f100"
+    }
+  },
+  "protocolManifestSHA256": "67ba179772f9ee50335f2a332be0c2dd0ccd8c81fcfa7f932f37b81fae6d2234",
+  "scope": "fresh release candidate strict + polled; no fresh broad/cold"
+}
