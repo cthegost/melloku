@@ -38,13 +38,13 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
   checkedTypes.delete(program);const types=new WeakMap<Expr,VibeType>();
   const signatures=new Map(builtins),records=new Map<string,RecordDecl>();
   for(const decl of program.records??[]){
-    if(decl.name==='f64'||decl.name==='main'||signatures.has(decl.name)||records.has(decl.name))throw new VibeError(decl.loc,`Duplicate or reserved record name '${decl.name}'`,'MK_TYPE');
+    if(decl.name==='f64'||decl.name==='f64_array'||decl.name==='main'||signatures.has(decl.name)||records.has(decl.name))throw new VibeError(decl.loc,`Duplicate or reserved record name '${decl.name}'`,'MK_TYPE');
     if(decl.fields.length<1||decl.fields.length>32)throw new VibeError(decl.loc,'Record must have 1..32 fields','MK_TYPE');
     const names=new Set<string>();
     for(const field of decl.fields){
       if(names.has(field.name))throw new VibeError(field.loc,`Duplicate field '${field.name}'`,'MK_TYPE');
       names.add(field.name);
-      if(isRecordType(field.type)||field.type==='int_array')throw new VibeError(field.loc,'Record fields must be int, f64, bool or string (flat immutable records for now)','MK_TYPE');
+      if(isRecordType(field.type)||field.type==='int_array'||field.type==='f64_array')throw new VibeError(field.loc,'Record fields must be int, f64, bool or string (flat immutable records for now)','MK_TYPE');
     }
     records.set(decl.name,decl);signatures.set(decl.name,[{params:decl.fields.map(f=>f.type),result:recordType(decl.name)}]);
   }
@@ -89,7 +89,7 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
       }
       case 'binary': {
         const left=expression(e.left,scope), right=expression(e.right,scope);
-        if (e.op === '==' || e.op === '!=') { expect(right,left,e.loc); if(left==='int_array')throw new VibeError(e.loc,'Array equality is not supported'); if(isRecordType(left))throw new VibeError(e.loc,'Record equality is not supported; compare fields','MK_TYPE'); return 'bool'; }
+        if (e.op === '==' || e.op === '!=') { expect(right,left,e.loc); if(left==='int_array'||left==='f64_array')throw new VibeError(e.loc,'Array equality is not supported'); if(isRecordType(left))throw new VibeError(e.loc,'Record equality is not supported; compare fields','MK_TYPE'); return 'bool'; }
         if (e.op === '&&' || e.op === '||') { expect(left,'bool',e.loc); expect(right,'bool',e.loc); return 'bool'; }
         if (e.op === '+' && left === 'string') { expect(right,'string',e.loc); return 'string'; }
         if(left==='f64'){expect(right,'f64',e.loc);return ['<','<=','>','>='].includes(e.op)?'bool':'f64';}

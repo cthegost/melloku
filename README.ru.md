@@ -34,3 +34,5 @@ npm ci, npm run build, npm test, npm run smoke. Версии зависимос�
 **dev.1:** дробный тип f64, литералы и явные преобразования, AST/IR/WASM и отдельный `callNumeric`. **dev.2:** нативный C17 поддерживает внутренний f64, внешний entry int и native print(f64) пока не поддерживается (выдаётся диагностика). Пример: `node dist/src/cli.js wasm examples/roi-overlap.mku`.
 
 **dev.3:** номинальный неизменяемый struct с полями int/f64/bool/string, конструктором и field access, AST/IR/WASM. Native record пока выдаёт понятную ошибку, числовой ABI прежний. Пример: `node dist/src/cli.js wasm examples/record-roi.mku`.
+
+**dev.4:** плотный fixed-length f64_array, проверяемые get/set и `callF64Array` для одного вызова над приватной копией Float64Array. Native f64_array пока явно отклоняется. Пример: `node dist/src/cli.js wasm examples/f64-array-rms.mku`.

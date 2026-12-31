@@ -58,7 +58,7 @@ function check(program, builtins, fallback) {
     const types = new WeakMap();
     const signatures = new Map(builtins), records = new Map();
     for (const decl of program.records ?? []) {
-        if (decl.name === 'f64' || decl.name === 'main' || signatures.has(decl.name) || records.has(decl.name))
+        if (decl.name === 'f64' || decl.name === 'f64_array' || decl.name === 'main' || signatures.has(decl.name) || records.has(decl.name))
             throw new index_1.VibeError(decl.loc, `Duplicate or reserved record name '${decl.name}'`, 'MK_TYPE');
         if (decl.fields.length < 1 || decl.fields.length > 32)
             throw new index_1.VibeError(decl.loc, 'Record must have 1..32 fields', 'MK_TYPE');
@@ -67,7 +67,7 @@ function check(program, builtins, fallback) {
             if (names.has(field.name))
                 throw new index_1.VibeError(field.loc, `Duplicate field '${field.name}'`, 'MK_TYPE');
             names.add(field.name);
-            if ((0, index_1.isRecordType)(field.type) || field.type === 'int_array')
+            if ((0, index_1.isRecordType)(field.type) || field.type === 'int_array' || field.type === 'f64_array')
                 throw new index_1.VibeError(field.loc, 'Record fields must be int, f64, bool or string (flat immutable records for now)', 'MK_TYPE');
         }
         records.set(decl.name, decl);
@@ -136,7 +136,7 @@ function check(program, builtins, fallback) {
                 const left = expression(e.left, scope), right = expression(e.right, scope);
                 if (e.op === '==' || e.op === '!=') {
                     expect(right, left, e.loc);
-                    if (left === 'int_array')
+                    if (left === 'int_array' || left === 'f64_array')
                         throw new index_1.VibeError(e.loc, 'Array equality is not supported');
                     if ((0, index_1.isRecordType)(left))
                         throw new index_1.VibeError(e.loc, 'Record equality is not supported; compare fields', 'MK_TYPE');

@@ -67,6 +67,8 @@ function emitNativeC(program, entryName, options = {}) {
     const start = byName.get(entryName);
     if (!start)
         throw new Error('AOT requires an exported int function with int arguments: ' + entryName);
+    if ([start.f.result, ...start.f.params].includes('f64_array'))
+        unsupported(start.f.loc, 'f64_array is not supported by native AOT yet; use WASM');
     if ([start.f.result, ...start.f.params].some(t => t.startsWith('record:')))
         unsupported(start.f.loc, 'records are not supported by native AOT yet; use WASM');
     if ([start.f.result, ...start.f.params].includes('f64'))
@@ -88,6 +90,8 @@ function emitNativeC(program, entryName, options = {}) {
         requireCondition(f.params.length <= f.locals.length && f.steps.length <= f.code.length, 'Invalid checked IR locals or metering');
         if (f.locals.length > MAX_FRAME_VALUES)
             limit(f.loc, 'too many locals');
+        if ([...f.params, ...f.locals, f.result].includes('f64_array'))
+            unsupported(f.loc, 'f64_array is not supported by native AOT yet; use WASM');
         if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('record:')))
             unsupported(f.loc, 'records are not supported by native AOT yet; use WASM');
         if ([...f.params, ...f.locals, f.result].includes('f64'))
@@ -105,6 +109,8 @@ function emitNativeC(program, entryName, options = {}) {
             if ((ins.op === 'binary' || ins.op === 'unary') && (!primitive.has(ins.operandType) || !primitive.has(ins.resultType) || ins.operandType === 'int_array'))
                 unsupported(ins.loc, 'operator on ' + ins.operandType);
             if (ins.op === 'call') {
+                if ([...ins.argumentTypes, ins.resultType].includes('f64_array'))
+                    unsupported(ins.loc, 'f64_array is not supported by native AOT yet; use WASM');
                 if ([...ins.argumentTypes, ins.resultType].some(t => t.startsWith('record:')))
                     unsupported(ins.loc, 'records are not supported by native AOT yet; use WASM');
                 if (![...ins.argumentTypes, ins.resultType].every(t => primitive.has(t)))

@@ -5,7 +5,7 @@ for(const file of ['index.html','game.css','game.js'])fs.copyFileSync(path.join(
 const {compile}=require('../dist/src/compiler');const {lower}=require('../dist/src/ir');const {buildWasm}=require('../dist/src/wasm');
 const artifact=buildWasm(lower(compile(fs.readFileSync(path.join(source,'game.vibe'),'utf8'),'game.vibe')));
 fs.writeFileSync(path.join(target,'artifact.js'),'const VIBE_GAME='+JSON.stringify({...artifact,bytes:Buffer.from(artifact.bytes).toString('base64')})+';\n');
-const files=['compiler/diagnostics.js','runtime/limits.js','runtime/conversion.js','runtime/strings.js','runtime/int-array.js','runtime/record.js','wasm/host.js'];
+const files=['compiler/diagnostics.js','runtime/limits.js','runtime/conversion.js','runtime/strings.js','runtime/int-array.js','runtime/f64-array.js','runtime/record.js','wasm/host.js'];
 const bundle=files.map(file=>fs.readFileSync(path.join(root,'dist','crystal-runtime',file),'utf8').replace(/^import .*?;\s*$/gm,'').replace(/^export /gm,'')).join('\n');
 fs.writeFileSync(path.join(target,'vibe-runtime.js'),bundle+'\n');
 console.log(`Built browser game: ${target}/index.html`);

@@ -1,3 +1,4 @@
+import { VibeF64Array } from '../runtime/f64-array';
 import { VibeIntArray } from '../runtime/int-array';
 import { VibeError } from '../compiler';
 import { ExecutionBudget } from '../runtime/limits';
@@ -10,6 +11,10 @@ export function standardLibrary(write:(text:string)=>void, readLine?:()=>string)
     ['int_array_length',(args,loc)=>{if(args.length!==1||!(args[0] instanceof VibeIntArray))throw new VibeError(loc,'int_array_length expects an array');return args[0].length();}],
     ['int_array_get',(args,loc)=>{if(args.length!==2||!(args[0] instanceof VibeIntArray)||typeof args[1]!=='number')throw new VibeError(loc,'int_array_get expects array and int');return args[0].get(args[1],loc);}],
     ['int_array_set',(args,loc)=>{if(args.length!==3||!(args[0] instanceof VibeIntArray)||typeof args[1]!=='number'||typeof args[2]!=='number')throw new VibeError(loc,'int_array_set expects array, int, int');return args[0].set(args[1],args[2],loc);}],
+    ['f64_array_new',(args,loc,budget=new ExecutionBudget())=>{if(args.length!==1||typeof args[0]!=='number')throw new VibeError(loc,'f64_array_new expects one int');return new VibeF64Array(args[0],loc,budget);}],
+    ['f64_array_length',(args,loc)=>{if(args.length!==1||!(args[0] instanceof VibeF64Array))throw new VibeError(loc,'f64_array_length expects a f64_array');return args[0].length();}],
+    ['f64_array_get',(args,loc)=>{if(args.length!==2||!(args[0] instanceof VibeF64Array)||typeof args[1]!=='number')throw new VibeError(loc,'f64_array_get expects f64_array and int');return args[0].get(args[1],loc);}],
+    ['f64_array_set',(args,loc)=>{if(args.length!==3||!(args[0] instanceof VibeF64Array)||typeof args[1]!=='number'||typeof args[2]!=='number')throw new VibeError(loc,'f64_array_set expects f64_array, int, f64');return args[0].set(args[1],args[2],loc);}],
     ['string_length',(args,loc)=>{if(args.length!==1||typeof args[0]!=='string')throw new VibeError(loc,'string_length expects one string');return stringLength(args[0]);}],
     ['string_slice',(args,loc,budget=new ExecutionBudget())=>{if(args.length!==3||typeof args[0]!=='string'||typeof args[1]!=='number'||typeof args[2]!=='number')throw new VibeError(loc,'string_slice expects string, int, int');return stringSlice(args[0],args[1],args[2],loc,budget);}],
     ['is_int',(args,loc)=>{ if (args.length!==1 || typeof args[0]!=='string') throw new VibeError(loc,'is_int expects one string'); return isInteger(args[0]); }],

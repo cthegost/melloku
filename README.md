@@ -2,6 +2,8 @@
 
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
 
+**Dev.4:** dense fixed-length typed `f64_array` and an opt-in single-call WASM numeric bridge with checked private buffer copy. Try `node dist/src/cli.js wasm examples/f64-array-rms.mku`. Native rejects graphs with f64_array explicitly.
+
 **Dev.3:** nominal flat immutable structs, field access and typed constructors in AST/IR/WASM. Try `node dist/src/cli.js wasm examples/record-roi.mku`. Native rejects record graphs explicitly.
 
 **Dev.1 type increment:** added distinct IEEE binary64 f64, explicit int conversions and typed numeric WASM host calls. Dev.2 additionally supports internal native f64 arithmetic with typed stack slots; public native ABI remains int and float formatting is rejected. Try `node dist/src/cli.js wasm examples/roi-overlap.mku`.
@@ -52,7 +54,7 @@ node demo-wasm/run.cjs
 
 ## What's included
 
-- Static type checking for integers, binary64 floats, booleans, strings, fixed-length integer arrays, and flat immutable nominal records (AST/IR/WASM).
+- Static type checking for integers, binary64 floats, booleans, strings, fixed-length integer and binary64 arrays, and flat immutable nominal records (AST/IR/WASM).
 - Functions, recursion, local variables, if/else, while, exact-path imports, input/output and Unicode scalar string functions.
 - Arithmetic checks in the exactly representable signed range ±(2^53−1); errors for overflow and division by zero.
 - AST interpreter (default), typed IR (experimental API), WebAssembly with a checked JavaScript host, and optional C17 AOT packages for a restricted computation subset.

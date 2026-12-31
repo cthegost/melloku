@@ -63,6 +63,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   }
   const start=byName.get(entryName);
   if(!start)throw new Error('AOT requires an exported int function with int arguments: '+entryName);
+  if([start.f.result,...start.f.params].includes('f64_array'))unsupported(start.f.loc,'f64_array is not supported by native AOT yet; use WASM');
   if([start.f.result,...start.f.params].some(t=>t.startsWith('record:')))unsupported(start.f.loc,'records are not supported by native AOT yet; use WASM');
   if([start.f.result,...start.f.params].includes('f64'))unsupported(start.f.loc,'the native public entry still requires int arguments and result; f64 is supported internally');
   if(start.f.result!=='int'||start.f.params.some(t=>t!=='int'))unsupported(start.f.loc,'AOT requires an exported int function with int arguments');
@@ -76,6 +77,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     instructions+=f.code.length;
     requireCondition(f.params.length<=f.locals.length && f.steps.length<=f.code.length,'Invalid checked IR locals or metering');
     if(f.locals.length>MAX_FRAME_VALUES)limit(f.loc,'too many locals');
+    if([...f.params,...f.locals,f.result].includes('f64_array'))unsupported(f.loc,'f64_array is not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('record:')))unsupported(f.loc,'records are not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].includes('f64'))hasFloat=true;
     if(![...f.params,...f.locals,f.result].every(t=>primitive.has(t)))unsupported(f.loc,'string types are outside the numeric/bool/int_array subset');
@@ -87,6 +89,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       if(ins.op==='const'&&!primitive.has(ins.type))unsupported(ins.loc,'string literal');
       if((ins.op==='binary'||ins.op==='unary')&&(!primitive.has(ins.operandType)||!primitive.has(ins.resultType)||ins.operandType==='int_array'))unsupported(ins.loc,'operator on '+ins.operandType);
       if(ins.op==='call'){
+        if([...ins.argumentTypes,ins.resultType].includes('f64_array'))unsupported(ins.loc,'f64_array is not supported by native AOT yet; use WASM');
         if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('record:')))unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');
         if(![...ins.argumentTypes,ins.resultType].every(t=>primitive.has(t)))unsupported(ins.loc,'string I/O or string operation');
         if(builtinNames.has(ins.name)){

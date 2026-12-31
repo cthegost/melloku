@@ -1,4 +1,5 @@
 import { isInteger, parseInteger, floatToInteger } from '../runtime/conversion';
+import { VibeF64Array,MAX_F64_ARRAY_LENGTH } from '../runtime/f64-array';
 import { VibeRecord } from '../runtime/record';
 import { VibeIntArray } from '../runtime/int-array';
 import { stringLength, stringSlice } from '../runtime/strings';
@@ -6,10 +7,11 @@ import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/li
 import { Location, VibeError } from '../compiler/diagnostics';
 import type { WasmArtifact } from './index';
 
-export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>void,readLine?:()=>string,options?:ExecutionOptions): {runMain:()=>number; callInt:(name:string,args:number[])=>number; callNumeric:(name:string,args:number[])=>number} {
+export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>void,readLine?:()=>string,options?:ExecutionOptions): {runMain:()=>number; callInt:(name:string,args:number[])=>number; callNumeric:(name:string,args:number[])=>number; callF64Array:(name:string,input:Float64Array)=>number} {
   const loc=(id:number):Location=>{ const found=artifact.locations[id]; if (!found) throw new Error(`Unknown WASM location ${id}`); return found; };
   const checked=(value:number,id:number):number=>{ if (!Number.isSafeInteger(value)) throw new VibeError(loc(id),'Integer overflow'); return Object.is(value,-0) ? 0 : value; };
-  const arrays:VibeIntArray[]=[];
+  const arrays:VibeIntArray[]=[];const f64Arrays:VibeF64Array[]=[];
+  const floatArray=(id:number):VibeF64Array=>{const value=f64Arrays[id];if(!value)throw new Error(`Unknown WASM f64_array ${id}`);return value;};
   const array=(id:number):VibeIntArray=>{const value=arrays[id];if(!value)throw new Error(`Unknown WASM array ${id}`);return value;};
   const strings=[...artifact.strings], literalCount=strings.length;
   const records:VibeRecord<number>[]=[];const descriptors=artifact.records??[];
@@ -33,6 +35,10 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     int_array_length:(a:number,_id:number)=>array(a).length(),
     int_array_get:(a:number,index:number,id:number)=>array(a).get(index,loc(id)),
     int_array_set:(a:number,index:number,value:number,id:number)=>array(a).set(index,value,loc(id)),
+    f64_array_new:(size:number,id:number)=>{const a=new VibeF64Array(size,loc(id),budget),handle=f64Arrays.length;f64Arrays.push(a);return handle;},
+    f64_array_length:(a:number,id:number)=>{budget.check(loc(id));const v=floatArray(a).length();budget.check(loc(id));return v;},
+    f64_array_get:(a:number,index:number,id:number)=>{budget.check(loc(id));const v=floatArray(a).get(index,loc(id));budget.check(loc(id));return v;},
+    f64_array_set:(a:number,index:number,value:number,id:number)=>{budget.check(loc(id));const v=floatArray(a).set(index,value,loc(id));budget.check(loc(id));return v;},
     string_length:(a:number,_id:number)=>stringLength(text(a)),
     string_slice:(a:number,start:number,end:number,id:number)=>intern(stringSlice(text(a),start,end,loc(id),budget)),
     is_int:(a:number,_id:number)=>Number(isInteger(text(a))),
@@ -68,19 +74,19 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     throw new Error('Unmetered VIBE WASM: rebuild this artifact from source');
   const instance=new WebAssembly.Instance(module,{vibe});
   function validateResult(value:unknown):number { if (typeof value!=='number' || !Number.isSafeInteger(value)) throw new Error('WASM function returned an invalid int'); return Object.is(value,-0) ? 0 : value; }
-  function invoke(exportName:string,args:number[],result:'int'|'f64'='int'):number {
+  function invoke(exportName:string,args:number[],result:'int'|'f64'='int',prepareArgs?:()=>number[]):number {
     const fn=instance.exports[exportName]; if (typeof fn!=='function') throw new Error(`Missing WASM export '${exportName}'`);
     if(active)throw new Error('Reentrant VIBE WASM invocation is not allowed');
     active=true;
     try {
       budget=new ExecutionBudget(options);
-      const raw:unknown=fn(...args);
+      const raw:unknown=fn(...(prepareArgs?prepareArgs():args));
       const value=result==='int'?validateResult(raw):raw;
       if(typeof value!=='number')throw new Error('WASM function returned an invalid f64');
       budget.check(artifact.locations[0] ?? {file:'<wasm>',line:1,column:1});
       return value;
     } finally {
-      arrays.length=0; records.length=0;
+      arrays.length=0; records.length=0; f64Arrays.length=0;
       strings.length=literalCount;
       depth=1;
       active=false;
@@ -88,6 +94,22 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
   }
   return {
     runMain:()=>invoke('main',[]),
+    // One scoped dense input. No raw handles or shared mutable buffers cross
+    // this host boundary, and the private copy is included in guest allocation.
+    callF64Array:(name:string,input:Float64Array):number=>{
+      const signature=artifact.functions?.find(fn=>fn.name===name);
+      if(!signature||signature.params.length!==1||signature.params[0]!=='f64_array'||(signature.result!=='int'&&signature.result!=='f64'))
+        throw new Error(`No exported f64_array -> numeric function '${name}'`);
+      if(!(input instanceof Float64Array)||input.length>MAX_F64_ARRAY_LENGTH)
+        throw new RangeError(`f64_array input requires Float64Array of length 0..${MAX_F64_ARRAY_LENGTH}`);
+      if(typeof SharedArrayBuffer!=='undefined'&&input.buffer instanceof SharedArrayBuffer)
+        throw new TypeError('f64_array input must not use shared memory');
+      const source=signature.entry??artifact.locations[0]??{file:'<wasm>',line:1,column:1};
+      return invoke(`vibe_${name}`,[],signature.result,()=>{
+        const value=new VibeF64Array(input.length,source,budget,input),handle=f64Arrays.length;
+        f64Arrays.push(value);return [handle];
+      });
+    },
     callNumeric:(name:string,args:number[]):number=>{
       const signature=artifact.functions?.find(fn=>fn.name===name);
       if(!signature || (signature.result!=='int'&&signature.result!=='f64') || signature.params.some(p=>p!=='int'&&p!=='f64'))throw new Error(`No exported numeric function '${name}'`);

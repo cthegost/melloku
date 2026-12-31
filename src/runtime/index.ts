@@ -1,10 +1,11 @@
 import { VibeRecord } from './record';
+import { VibeF64Array } from './f64-array';
 import { VibeIntArray } from './int-array';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from './limits';
 import { Expr, Fn, Location, Program, Stmt, VibeError, displayType } from '../compiler';
 import { check, knownExpressionTypes } from '../compiler/check';
 import { standardSignatures } from '../stdlib/signatures';
-export type Value = number | boolean | string | VibeIntArray | VibeRecord<number|boolean|string>;
+export type Value = number | boolean | string | VibeIntArray | VibeF64Array | VibeRecord<number|boolean|string>;
 export type NativeFunction = (args: Value[], loc: Location, budget?:ExecutionBudget) => Value;
 class Scope { private readonly values=new Map<string,Value>(); constructor(private readonly parent?: Scope) {} define(name:string,value:Value,loc:Location):void { if (this.values.has(name)) throw new VibeError(loc,`Duplicate variable '${name}'`); this.values.set(name,value); } get(name:string,loc:Location):Value { if (this.values.has(name)) return this.values.get(name)!; if (this.parent) return this.parent.get(name,loc); throw new VibeError(loc,`Unknown variable '${name}'`); } set(name:string,value:Value,loc:Location):void { if (this.values.has(name)) this.values.set(name,value); else if (this.parent) this.parent.set(name,value,loc); else throw new VibeError(loc,`Unknown variable '${name}'`); } }
 type Returned = { value: Value };

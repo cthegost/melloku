@@ -17,9 +17,7 @@ The asset-free Crystal Runner example is optional; tower-defense rules are inclu
    the existing run/bench runner. Disable FP contraction/fast math and reject
    unsupported formatting rather than making it differ silently.
 2. **Value structs (dev.3)**: flat nominal immutable fields and constructors in AST/IR/WASM. Next: nested records, explicit native layout and versioned ABI, then tagged enums with exhaustive match and small Option/Result before exceptions. No aliasing guesses.
-3. **Typed collections**: f64 array first, predictable bounds/allocation;
-   borrowed views and bulk host transfer with a versioned ABI. Only then generic
-   vectors/maps, ownership rules and efficient native storage. Keep step limits.
+3. **Typed collections (dev.4)**: fixed dense f64_array and explicit one-call copied input bridge with limits. Next: native typed storage, versioned data layout, borrowed views/bulk result transfer, then generic vectors/maps and ownership rules. Keep step limits and lifetime isolation.
 4. **Native strings/I/O**: same UTF-8/Unicode rules and explicit allocation/output
    caps; filesystem/network/time via explicit host capabilities. No trusted pointer
    access from untrusted source.

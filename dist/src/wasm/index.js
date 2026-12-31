@@ -48,10 +48,13 @@ function buildWasm(program, options = {}) {
     // Preserve the original import layout for programs that do not need new float imports.
     const usesFloat = program.functions.some(fn => [...fn.params, ...fn.locals, fn.result].includes('f64') ||
         fn.code.some(i => i.op === 'const' && i.type === 'f64' || (i.op === 'binary' || i.op === 'unary') && i.operandType === 'f64' || i.op === 'call' && (i.resultType === 'f64' || i.argumentTypes.includes('f64'))));
+    const usesF64Array = program.functions.some(fn => [...fn.params, ...fn.locals, fn.result].includes('f64_array') ||
+        fn.code.some(i => i.op === 'call' && (i.resultType === 'f64_array' || i.argumentTypes.includes('f64_array'))));
     const records = program.records ?? [], recordIds = new Map(records.map((d, i) => [d.name, i]));
     const counts = [...new Set(program.functions.flatMap(fn => fn.code.filter((i) => i.op === 'record_new').map(i => i.fieldTypes.length)))].sort((a, b) => a - b);
     const numberImports = usesFloat ? [...originalImports, 'f64_rem', 'f64_to_int', 'f64_from_int', 'f64_sqrt', 'f64_is_finite'] : originalImports;
-    const imports = records.length ? [...numberImports, 'record_get', ...counts.map(n => 'record_new_' + n)] : numberImports;
+    const arrayImports = usesF64Array ? [...numberImports, 'f64_array_new', 'f64_array_length', 'f64_array_get', 'f64_array_set'] : numberImports;
+    const imports = records.length ? [...arrayImports, 'record_get', ...counts.map(n => 'record_new_' + n)] : arrayImports;
     const locations = [];
     const strings = [];
     const functionIndices = new Map(program.functions.map((fn, i) => [fn.name, imports.length + i]));
@@ -75,7 +78,7 @@ function buildWasm(program, options = {}) {
                 unsupported(ins);
             if (ins.op === 'record_get' && (!recordIds.has(ins.name) || ins.index < 0 || ins.index >= records[recordIds.get(ins.name)].fields.length))
                 unsupported(ins);
-            if (ins.op === 'call' && ins.name !== 'print' && ins.name !== 'read_line' && ins.name !== 'is_int' && ins.name !== 'parse_int' && ins.name !== 'to_string' && ins.name !== 'string_length' && ins.name !== 'string_slice' && ins.name !== 'int_array_new' && ins.name !== 'int_array_length' && ins.name !== 'int_array_get' && ins.name !== 'int_array_set' && !['to_f64', 'to_int', 'sqrt', 'is_finite'].includes(ins.name) && !functionIndices.has(ins.name))
+            if (ins.op === 'call' && ins.name !== 'print' && ins.name !== 'read_line' && ins.name !== 'is_int' && ins.name !== 'parse_int' && ins.name !== 'to_string' && ins.name !== 'string_length' && ins.name !== 'string_slice' && ins.name !== 'int_array_new' && ins.name !== 'int_array_length' && ins.name !== 'int_array_get' && ins.name !== 'int_array_set' && !['f64_array_new', 'f64_array_length', 'f64_array_get', 'f64_array_set', 'to_f64', 'to_int', 'sqrt', 'is_finite'].includes(ins.name) && !functionIndices.has(ins.name))
                 unsupported(ins);
         }
         const heights = new Map();
@@ -218,6 +221,11 @@ function buildWasm(program, options = {}) {
                     const count = ins.argumentTypes.length, base = top(-count);
                     if (ins.name === 'print')
                         code.push(...get(base), ...position(ins.loc), 0x10, ...u32(ins.argumentTypes[0] === 'bool' ? 7 : ins.argumentTypes[0] === 'string' ? 8 : 6));
+                    else if (['f64_array_new', 'f64_array_length', 'f64_array_get', 'f64_array_set'].includes(ins.name)) {
+                        for (let n = 0; n < count; n++)
+                            code.push(...get(base + n));
+                        code.push(...position(ins.loc), 0x10, ...u32(imports.indexOf(ins.name)));
+                    }
                     else if (ins.name === 'int_array_new' || ins.name === 'int_array_length')
                         code.push(...get(base), ...position(ins.loc), 0x10, ...u32(ins.name === 'int_array_new' ? 20 : 21));
                     else if (ins.name === 'int_array_get')
@@ -280,12 +288,12 @@ function buildWasm(program, options = {}) {
     }
     const functionTypes = program.functions.map(fn => { const idx = signatureTypes.length; signatureTypes.push(type(fn.params.map(() => F64), [F64])); return idx; });
     const types = section(1, vec(signatureTypes));
-    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...recordTypes];
+    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...(usesF64Array ? [1, 1, 0, 5] : []), ...recordTypes];
     const imported = section(2, vec(imports.map((n, i) => [...name('vibe'), ...name(n), 0x00, ...u32(importTypes[i])])));
     const funcs = section(3, vec(functionTypes.map(idx => u32(idx))));
     const exports = section(7, vec([[...name('main'), 0x00, ...u32(functionIndices.get('main'))], ...program.functions.map(fn => [...name(`vibe_${fn.name}`), 0x00, ...u32(functionIndices.get(fn.name))])]));
     const bodies = section(10, vec(program.functions.map(fn => { const body = emitFunction(fn); return [...u32(body.length), ...body]; })));
-    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}) };
+    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result, ...(fn.params.includes('f64_array') ? { entry: fn.loc } : {}) })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}) };
 }
 var host_1 = require("./host");
 Object.defineProperty(exports, "createWasmRuntime", { enumerable: true, get: function () { return host_1.createWasmRuntime; } });

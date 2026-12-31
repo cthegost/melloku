@@ -6,7 +6,7 @@ type Token = { text: string; loc: Location; kind: 'id' | 'int' | 'f64' | 'string
 export type Expr = { kind: 'literal'; value: number | boolean | string; literalType?: 'f64'; loc: Location } | { kind: 'field'; target: Expr; name: string; loc: Location } | { kind: 'var'; name: string; loc: Location } | { kind: 'call'; name: string; args: Expr[]; loc: Location } | { kind: 'unary'; op: string; value: Expr; loc: Location } | { kind: 'binary'; op: string; left: Expr; right: Expr; loc: Location };
 export type Stmt = { kind: 'let' | 'assign'; name: string; value: Expr; loc: Location } | { kind: 'return' | 'expr'; value: Expr; loc: Location } | { kind: 'if'; condition: Expr; yes: Stmt[]; no: Stmt[]; loc: Location } | { kind: 'while'; condition: Expr; body: Stmt[]; loc: Location };
 export type RecordType = `record:${string}`;
-export type VibeType = 'int' | 'f64' | 'bool' | 'string' | 'int_array' | RecordType;
+export type VibeType = 'int' | 'f64' | 'bool' | 'string' | 'int_array' | 'f64_array' | RecordType;
 export type RecordDecl = {name:string; fields:Parameter[]; loc:Location};
 export const recordType=(name:string):RecordType=>`record:${name}`;
 export function isRecordType(type:VibeType):type is RecordType {return type.startsWith('record:');}
@@ -73,7 +73,7 @@ class Parser {
     }
     const loc=this.expect('fn').loc; const name=this.id().text; this.expect('('); const params: Parameter[]=[]; if ((this.peek().kind === 'string' || this.peek().text !== ')')) { do { const param=this.id(); this.expect(':'); params.push({name:param.text,type:this.type(),loc:param.loc}); } while (this.match(',')); } this.expect(')'); this.expect(':'); const result=this.type(); functions.push({name,params,result,body:this.block(),loc}); } return {imports,functions,...(records.length?{records}:{})}; }
   private type(): VibeType { const t=this.peek(); if(t.kind!=='id')throw new VibeError(t.loc,`Expected type, got '${t.text}'`); this.take();
-    if(t.text==='int'||t.text==='f64'||t.text==='bool'||t.text==='string'||t.text==='int_array')return t.text;
+    if(t.text==='int'||t.text==='f64'||t.text==='bool'||t.text==='string'||t.text==='int_array'||t.text==='f64_array')return t.text;
     return recordType(t.text);
   }
   private block(): Stmt[] { this.expect('{'); const out: Stmt[]=[]; while ((this.peek().kind === 'string' || this.peek().text !== '}') && this.peek().kind !== 'eof') out.push(this.stmt()); this.expect('}'); return out; }

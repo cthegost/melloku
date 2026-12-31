@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.createWasmRuntime = createWasmRuntime;
 exports.runWasm = runWasm;
 const conversion_1 = require("../runtime/conversion");
+const f64_array_1 = require("../runtime/f64-array");
 const record_1 = require("../runtime/record");
 const int_array_1 = require("../runtime/int-array");
 const strings_1 = require("../runtime/strings");
@@ -14,6 +15,9 @@ function createWasmRuntime(artifact, write, readLine, options) {
     const checked = (value, id) => { if (!Number.isSafeInteger(value))
         throw new diagnostics_1.VibeError(loc(id), 'Integer overflow'); return Object.is(value, -0) ? 0 : value; };
     const arrays = [];
+    const f64Arrays = [];
+    const floatArray = (id) => { const value = f64Arrays[id]; if (!value)
+        throw new Error(`Unknown WASM f64_array ${id}`); return value; };
     const array = (id) => { const value = arrays[id]; if (!value)
         throw new Error(`Unknown WASM array ${id}`); return value; };
     const strings = [...artifact.strings], literalCount = strings.length;
@@ -42,6 +46,10 @@ function createWasmRuntime(artifact, write, readLine, options) {
         int_array_length: (a, _id) => array(a).length(),
         int_array_get: (a, index, id) => array(a).get(index, loc(id)),
         int_array_set: (a, index, value, id) => array(a).set(index, value, loc(id)),
+        f64_array_new: (size, id) => { const a = new f64_array_1.VibeF64Array(size, loc(id), budget), handle = f64Arrays.length; f64Arrays.push(a); return handle; },
+        f64_array_length: (a, id) => { budget.check(loc(id)); const v = floatArray(a).length(); budget.check(loc(id)); return v; },
+        f64_array_get: (a, index, id) => { budget.check(loc(id)); const v = floatArray(a).get(index, loc(id)); budget.check(loc(id)); return v; },
+        f64_array_set: (a, index, value, id) => { budget.check(loc(id)); const v = floatArray(a).set(index, value, loc(id)); budget.check(loc(id)); return v; },
         string_length: (a, _id) => (0, strings_1.stringLength)(text(a)),
         string_slice: (a, start, end, id) => intern((0, strings_1.stringSlice)(text(a), start, end, loc(id), budget)),
         is_int: (a, _id) => Number((0, conversion_1.isInteger)(text(a))),
@@ -85,7 +93,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
     const instance = new WebAssembly.Instance(module, { vibe });
     function validateResult(value) { if (typeof value !== 'number' || !Number.isSafeInteger(value))
         throw new Error('WASM function returned an invalid int'); return Object.is(value, -0) ? 0 : value; }
-    function invoke(exportName, args, result = 'int') {
+    function invoke(exportName, args, result = 'int', prepareArgs) {
         const fn = instance.exports[exportName];
         if (typeof fn !== 'function')
             throw new Error(`Missing WASM export '${exportName}'`);
@@ -94,7 +102,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
         active = true;
         try {
             budget = new limits_1.ExecutionBudget(options);
-            const raw = fn(...args);
+            const raw = fn(...(prepareArgs ? prepareArgs() : args));
             const value = result === 'int' ? validateResult(raw) : raw;
             if (typeof value !== 'number')
                 throw new Error('WASM function returned an invalid f64');
@@ -104,6 +112,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
         finally {
             arrays.length = 0;
             records.length = 0;
+            f64Arrays.length = 0;
             strings.length = literalCount;
             depth = 1;
             active = false;
@@ -111,6 +120,23 @@ function createWasmRuntime(artifact, write, readLine, options) {
     }
     return {
         runMain: () => invoke('main', []),
+        // One scoped dense input. No raw handles or shared mutable buffers cross
+        // this host boundary, and the private copy is included in guest allocation.
+        callF64Array: (name, input) => {
+            const signature = artifact.functions?.find(fn => fn.name === name);
+            if (!signature || signature.params.length !== 1 || signature.params[0] !== 'f64_array' || (signature.result !== 'int' && signature.result !== 'f64'))
+                throw new Error(`No exported f64_array -> numeric function '${name}'`);
+            if (!(input instanceof Float64Array) || input.length > f64_array_1.MAX_F64_ARRAY_LENGTH)
+                throw new RangeError(`f64_array input requires Float64Array of length 0..${f64_array_1.MAX_F64_ARRAY_LENGTH}`);
+            if (typeof SharedArrayBuffer !== 'undefined' && input.buffer instanceof SharedArrayBuffer)
+                throw new TypeError('f64_array input must not use shared memory');
+            const source = signature.entry ?? artifact.locations[0] ?? { file: '<wasm>', line: 1, column: 1 };
+            return invoke(`vibe_${name}`, [], signature.result, () => {
+                const value = new f64_array_1.VibeF64Array(input.length, source, budget, input), handle = f64Arrays.length;
+                f64Arrays.push(value);
+                return [handle];
+            });
+        },
         callNumeric: (name, args) => {
             const signature = artifact.functions?.find(fn => fn.name === name);
             if (!signature || (signature.result !== 'int' && signature.result !== 'f64') || signature.params.some(p => p !== 'int' && p !== 'f64'))

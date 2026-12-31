@@ -1,0 +1,21 @@
+// RMS of normalized audio samples, using a fixed dense f64_array.
+fn square(x:f64):f64 { return x*x; }
+fn rms(samples:f64_array):f64 {
+  let n=f64_array_length(samples);
+  if(n==0){return 0.0;}
+  let i=0;
+  let sum=0.0;
+  while(i<n) {
+    let v=f64_array_get(samples,i);
+    sum=sum+square(v);
+    i=i+1;
+  }
+  return sqrt(sum/to_f64(n));
+}
+fn main():int {
+  let samples=f64_array_new(2);
+  f64_array_set(samples,0,0.5);
+  f64_array_set(samples,1,-0.5);
+  print(rms(samples));
+  return 0;
+}

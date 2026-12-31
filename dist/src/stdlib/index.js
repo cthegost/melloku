@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.standardLibrary = standardLibrary;
+const f64_array_1 = require("../runtime/f64-array");
 const int_array_1 = require("../runtime/int-array");
 const compiler_1 = require("../compiler");
 const limits_1 = require("../runtime/limits");
@@ -16,6 +17,14 @@ function standardLibrary(write, readLine) {
                 throw new compiler_1.VibeError(loc, 'int_array_get expects array and int'); return args[0].get(args[1], loc); }],
         ['int_array_set', (args, loc) => { if (args.length !== 3 || !(args[0] instanceof int_array_1.VibeIntArray) || typeof args[1] !== 'number' || typeof args[2] !== 'number')
                 throw new compiler_1.VibeError(loc, 'int_array_set expects array, int, int'); return args[0].set(args[1], args[2], loc); }],
+        ['f64_array_new', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1 || typeof args[0] !== 'number')
+                throw new compiler_1.VibeError(loc, 'f64_array_new expects one int'); return new f64_array_1.VibeF64Array(args[0], loc, budget); }],
+        ['f64_array_length', (args, loc) => { if (args.length !== 1 || !(args[0] instanceof f64_array_1.VibeF64Array))
+                throw new compiler_1.VibeError(loc, 'f64_array_length expects a f64_array'); return args[0].length(); }],
+        ['f64_array_get', (args, loc) => { if (args.length !== 2 || !(args[0] instanceof f64_array_1.VibeF64Array) || typeof args[1] !== 'number')
+                throw new compiler_1.VibeError(loc, 'f64_array_get expects f64_array and int'); return args[0].get(args[1], loc); }],
+        ['f64_array_set', (args, loc) => { if (args.length !== 3 || !(args[0] instanceof f64_array_1.VibeF64Array) || typeof args[1] !== 'number' || typeof args[2] !== 'number')
+                throw new compiler_1.VibeError(loc, 'f64_array_set expects f64_array, int, f64'); return args[0].set(args[1], args[2], loc); }],
         ['string_length', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'string')
                 throw new compiler_1.VibeError(loc, 'string_length expects one string'); return (0, strings_1.stringLength)(args[0]); }],
         ['string_slice', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 3 || typeof args[0] !== 'string' || typeof args[1] !== 'number' || typeof args[2] !== 'number')

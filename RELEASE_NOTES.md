@@ -1,3 +1,9 @@
+# dev.4: Typed dense floating arrays
+
+- Fixed-length f64_array with typed mutable guest reference semantics, checked indexing and original allocation limits.
+- Explicit single-entry callF64Array host bridge with non-shared private Float64Array snapshot and one execution budget; numeric result only.
+- AST/IR/WASM supported; native f64_array graph explicitly unsupported; previous scalar/record ABI unaffected.
+
 # dev.3: Nominal immutable records
 
 - Flat struct declarations, typed positional constructors, field access and value semantics in AST/IR/WASM.

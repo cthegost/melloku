@@ -32,7 +32,7 @@ field     = identifier, ":", type, ";" ;
 import    = "import", string_literal, ";" ;
 function  = "fn", identifier, "(", [ parameter, { ",", parameter } ], ")", ":", type, block ;
 parameter = identifier, ":", type ;
-type      = "int" | "f64" | "bool" | "string" | "int_array" | identifier ;
+type      = "int" | "f64" | "bool" | "string" | "int_array" | "f64_array" | identifier ;
 block     = "{", { statement }, "}" ;
 statement = "let", identifier, "=", expression, ";"
           | identifier, "=", expression, ";"
@@ -82,3 +82,7 @@ for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku
 ## Flat immutable nominal records (dev.3)
 
 `struct Point { x:f64; y:f64; }`, `Point(2.5,4.0)`, `p.x`. Type identity is nominal; 1..32 primitive immutable fields; no mutation, nested records, arrays in records, whole-record equality or record host ABI. Constructor charges 16+8*N logical allocation bytes after left-to-right argument evaluation. AST/IR/WASM supported; native rejects selected record graph. See SPEC.md and examples/record-roi.mku.
+
+## Dense f64 arrays (dev.4)
+
+`f64_array_new(int):f64_array`, `f64_array_length(f64_array):int`, `f64_array_get(f64_array,int):f64`, `f64_array_set(f64_array,int,f64):f64`. Fixed 0..1m elements, 16+8*N logical allocation bytes, dense Float64Array, shared mutable guest references, checked indices, no implicit int conversions. Immutable records cannot contain f64 arrays. `callF64Array(name,input)` is an explicit host-only bridge for f64_array → int/f64 signatures; copies nonshared Float64Array view to private budgeted storage, one execution budget, no raw handles or returned arrays. AST/IR/WASM supported, native array graph rejected. See SPEC.md and examples/f64-array-rms.mku.

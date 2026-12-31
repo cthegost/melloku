@@ -182,7 +182,7 @@ class Parser {
         if (t.kind !== 'id')
             throw new diagnostics_1.VibeError(t.loc, `Expected type, got '${t.text}'`);
         this.take();
-        if (t.text === 'int' || t.text === 'f64' || t.text === 'bool' || t.text === 'string' || t.text === 'int_array')
+        if (t.text === 'int' || t.text === 'f64' || t.text === 'bool' || t.text === 'string' || t.text === 'int_array' || t.text === 'f64_array')
             return t.text;
         return (0, exports.recordType)(t.text);
     }
