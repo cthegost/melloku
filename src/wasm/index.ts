@@ -1,4 +1,4 @@
-import { Location, VibeError } from '../compiler';
+import { Location, VibeError, isVectorCall } from '../compiler';
 import { IRProgram, Instruction, IRFunction } from '../ir';
 import { readMellokuEnvironment,MAX_CALL_DEPTH } from '../runtime/limits';
 import { structuredRegions, type Region } from './structure';
@@ -63,7 +63,9 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
   const ioImports=lookahead?[...enumImports,'has_line_v1']:enumImports;
   const find=program.functions.some(f=>f.code.some(i=>i.op==='call'&&i.name==='text::find'));
   const textImports=find?[...ioImports,'text_find_v1']:ioImports;
-  const probeImports=options.countDispatch?[...textImports,'dispatch_probe']:textImports;
+  const vector=program.functions.some(f=>f.code.some(i=>i.op==='call'&&isVectorCall(i.name)));
+  const vectorImports=vector?[...textImports,'vec_new_v1','vec_length_v1','vec_get_v1','vec_set_v1','vec_push_v1','vec_pop_v1']:textImports;
+  const probeImports=options.countDispatch?[...vectorImports,'dispatch_probe']:vectorImports;
   const meterImports=inlineMeter?[...probeImports,'step_exhausted_v1']:probeImports;
   const depthImports=inlineDepth?[...meterImports,'depth_exhausted_v1']:meterImports;
   const imports=options.countHot?[...depthImports,'hot_probe']:depthImports;
@@ -88,7 +90,7 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
     }
     if(ins.op==='record_new' && (!recordIds.has(ins.name)||ins.fieldTypes.length<1||ins.fieldTypes.length>32))unsupported(ins);
     if(ins.op==='record_get' && (!recordIds.has(ins.name)||ins.index<0||ins.index>=records[recordIds.get(ins.name)!]!.fields.length))unsupported(ins);
-    if(ins.op==='call' && ins.name!=='print' && ins.name!=='read_line' && ins.name!=='io::has_line' && ins.name!=='text::find' && ins.name!=='is_int' && ins.name!=='parse_int' && ins.name!=='to_string' && ins.name!=='string_length' && ins.name!=='string_slice' && ins.name!=='int_array_new' && ins.name!=='int_array_length' && ins.name!=='int_array_get' && ins.name!=='int_array_set' && !['f64_array_new','f64_array_length','f64_array_get','f64_array_set','to_f64','to_int','sqrt','is_finite'].includes(ins.name) && !functionIndices.has(ins.name)) unsupported(ins);
+    if(ins.op==='call' && ins.name!=='print' && ins.name!=='read_line' && !isVectorCall(ins.name) && ins.name!=='io::has_line' && ins.name!=='text::find' && ins.name!=='is_int' && ins.name!=='parse_int' && ins.name!=='to_string' && ins.name!=='string_length' && ins.name!=='string_slice' && ins.name!=='int_array_new' && ins.name!=='int_array_length' && ins.name!=='int_array_get' && ins.name!=='int_array_set' && !['f64_array_new','f64_array_length','f64_array_get','f64_array_set','to_f64','to_int','sqrt','is_finite'].includes(ins.name) && !functionIndices.has(ins.name)) unsupported(ins);
   }
   const heights=new Map<number,number>(); const pending:[number,number][]=[[0,0]]; let maxStack=0;
   while(pending.length) {
@@ -301,6 +303,16 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
         else if(ins.name==='string_length') code.push(...get(base),...position(ins.loc),0x10,...u32(18));
         else if(ins.name==='string_slice') code.push(...get(base),...get(base+1),...get(base+2),...position(ins.loc),0x10,...u32(19));
         else if(ins.name==='text::find') code.push(...get(base),...get(base+1),...position(ins.loc),0x10,...u32(imports.indexOf('text_find_v1')));
+        else if(isVectorCall(ins.name)){
+          if(ins.name.startsWith('vec::new<')){
+            const id=recordIds.get(ins.name.slice(9,-1));if(id===undefined)unsupported(ins);
+            code.push(...(count?[...get(base)]:[0x44,...f64(0)]),0x41,...signedPositive(id),...position(ins.loc),0x10,...u32(imports.indexOf('vec_new_v1')));
+          }else{
+            const builtin:Record<string,string>={'vec::len':'vec_length_v1','vec::get':'vec_get_v1','vec::set':'vec_set_v1','vec::push':'vec_push_v1','vec::pop':'vec_pop_v1'};
+            for(let n=0;n<count;n++)code.push(...get(base+n));
+            code.push(...position(ins.loc),0x10,...u32(imports.indexOf(builtin[ins.name]!)));
+          }
+        }
         else if(ins.name==='io::has_line') code.push(...position(ins.loc),0x10,...u32(imports.indexOf('has_line_v1')));
         else if(ins.name==='read_line') code.push(...position(ins.loc),0x10,...u32(11));
         else if(ins.name==='is_int' || ins.name==='parse_int' || ins.name==='to_string') code.push(...get(base),...position(ins.loc),0x10,...u32(ins.name==='is_int'?17:ins.name==='parse_int'?14:ins.argumentTypes[0]==='bool'?16:15));
@@ -425,9 +437,10 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
       enumTypes.push(signatureTypes.length);signatureTypes.push(type(parameters,[F64]));
     }
   }
+  const vecCtorType=signatureTypes.length;if(vector)signatureTypes.push(type([F64,I32,I32],[F64]));
   const functionTypes=program.functions.map(fn=>{ const idx=signatureTypes.length; signatureTypes.push(type(fn.params.map(()=>F64),[F64])); return idx; });
   const types=section(1,vec(signatureTypes));
-  const importTypes=[0,0,0,0,0,1,1,1,1,0,0,2,3,4,1,1,1,1,1,5,1,1,0,5,3,...(usesFloat?[0,1,1,1,1]:[]),...(usesF64Array?[1,1,0,5]:[]),...recordTypes,...enumTypes,...(lookahead?[2]:[]),...(find?[0]:[]),...(options.countDispatch?[4]:[]),...(inlineMeter?[3]:[]),...(inlineDepth?[3]:[]),...(options.countHot?[3]:[])];
+  const importTypes=[0,0,0,0,0,1,1,1,1,0,0,2,3,4,1,1,1,1,1,5,1,1,0,5,3,...(usesFloat?[0,1,1,1,1]:[]),...(usesF64Array?[1,1,0,5]:[]),...recordTypes,...enumTypes,...(lookahead?[2]:[]),...(find?[0]:[]),...(vector?[vecCtorType,1,0,5,0,1]:[]),...(options.countDispatch?[4]:[]),...(inlineMeter?[3]:[]),...(inlineDepth?[3]:[]),...(options.countHot?[3]:[])];
   const imported=section(2,vec(imports.map((n,i)=>[...name('vibe'),...name(n),0x00,...u32(importTypes[i]!)])));
   const funcs=section(3,vec(functionTypes.map(idx=>u32(idx))));
   const pages=wideLinearBuffer?WIDE_LINEAR_MEMORY_PAGES:1;

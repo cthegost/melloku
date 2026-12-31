@@ -1,4 +1,4 @@
-import { Expr, Location, Program, Stmt, VibeError, VibeType, recordType, isRecordType, displayType, RecordDecl, EnumDecl, enumType, isEnumType } from './index';
+import { Expr, Location, Program, Stmt, VibeError, VibeType, recordType, isRecordType, displayType, RecordDecl, EnumDecl, enumType, isEnumType, recordVectorType,isRecordVectorType,isVectorCall } from './index';
 import type { Signature } from '../stdlib/signatures';
 // Only suggest one unambiguous nearby spelling; ties produce no guess.
 function suggestion(name:string, candidates:Iterable<string>):string {
@@ -44,9 +44,11 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
     for(const field of decl.fields){
       if(names.has(field.name))throw new VibeError(field.loc,`Duplicate field '${field.name}'`,'MK_TYPE');
       names.add(field.name);
-      if(field.type==='int_array'||field.type==='f64_array')throw new VibeError(field.loc,'Record fields must be immutable values, not mutable arrays','MK_TYPE');
+      if(field.type==='int_array'||field.type==='f64_array'||isRecordVectorType(field.type))throw new VibeError(field.loc,'Record fields must be immutable values, not mutable arrays','MK_TYPE');
     }
-    records.set(decl.name,decl);signatures.set(decl.name,[{params:decl.fields.map(f=>f.type),result:recordType(decl.name)}]);
+    const r=recordType(decl.name),v=recordVectorType(decl.name);
+    records.set(decl.name,decl);signatures.set(decl.name,[{params:decl.fields.map(f=>f.type),result:r}]);
+    signatures.set(`vec::new<${decl.name}>`,[{params:[],result:v},{params:['int'],result:v}]);
   }
   for(const decl of program.enums??[]){
     if(['f64','f64_array','main'].includes(decl.name)||signatures.has(decl.name)||records.has(decl.name)||enums.has(decl.name))throw new VibeError(decl.loc,`Duplicate or reserved enum name '${decl.name}'`,'MK_TYPE');
@@ -55,11 +57,12 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
     for(const v of decl.variants){
       if(names.has(v.name))throw new VibeError(v.loc,`Duplicate variant '${v.name}'`,'MK_TYPE');
       names.add(v.name);
-      if(v.payload==='int_array'||v.payload==='f64_array')throw new VibeError(v.loc,'Enum payload must be immutable, not a mutable array','MK_TYPE');
+      if(v.payload==='int_array'||v.payload==='f64_array'||v.payload!==undefined&&isRecordVectorType(v.payload))throw new VibeError(v.loc,'Enum payload must be immutable, not a mutable array','MK_TYPE');
     }
     enums.set(decl.name,decl);
   }
   function known(type:VibeType,loc:Location):void{
+    if(isRecordVectorType(type)&&!records.has(type.slice(4)))throw new VibeError(loc,`Unknown record type '${type.slice(4)}' in vector`,'MK_TYPE');
     if((isRecordType(type)&&!records.has(displayType(type)))||(isEnumType(type)&&!enums.has(displayType(type))))throw new VibeError(loc,`Unknown type '${displayType(type)}'`,'MK_TYPE');
   }
   // Resolve cross-file forward references first. Walk nominal dependencies
@@ -114,6 +117,15 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
         return field.type;
       }
       case 'call': {
+        if(isVectorCall(e.name)&&!e.name.startsWith('vec::new<')){
+          const type=e.args[0]?expression(e.args[0],scope):undefined;
+          if(type===undefined||!isRecordVectorType(type))throw new VibeError(e.loc,`Function '${e.name}' expects a typed record vector`,'MK_TYPE');
+          known(type,e.loc);const record=recordType(type.slice(4));
+          const sig:Signature=e.name==='vec::len'?{params:[type],result:'int'}:e.name==='vec::pop'?{params:[type],result:record}:e.name==='vec::get'?{params:[type,'int'],result:record}:e.name==='vec::set'?{params:[type,'int',record],result:record}:{params:[type,record],result:'int'};
+          if(sig.params.length!==e.args.length)throw new VibeError(e.loc,`Function '${e.name}' expects ${sig.params.length} arguments, got ${e.args.length}`,'MK_TYPE');
+          for(let i=1;i<sig.params.length;i++)expect(expression(e.args[i]!,scope),sig.params[i]!,e.loc);
+          return sig.result;
+        }
         const options=signatures.get(e.name); if (!options) throw new VibeError(e.loc,`Unknown function '${e.name}'${suggestion(e.name,signatures.keys())}`,'MK_UNKNOWN_NAME');
         const arity=options.filter(sig=>sig.params.length === e.args.length);
         if (!arity.length) throw new VibeError(e.loc,`Function '${e.name}' expects ${options[0]!.params.length} arguments, got ${e.args.length}`);
@@ -130,7 +142,7 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
       }
       case 'binary': {
         const left=expression(e.left,scope), right=expression(e.right,scope);
-        if (e.op === '==' || e.op === '!=') { expect(right,left,e.loc); if(left==='int_array'||left==='f64_array')throw new VibeError(e.loc,'Array equality is not supported'); if(isRecordType(left))throw new VibeError(e.loc,'Record equality is not supported; compare fields','MK_TYPE'); if(isEnumType(left))throw new VibeError(e.loc,'Enum equality is not supported; match the variant','MK_TYPE'); return 'bool'; }
+        if (e.op === '==' || e.op === '!=') { expect(right,left,e.loc); if(left==='int_array'||left==='f64_array'||isRecordVectorType(left))throw new VibeError(e.loc,'Array equality is not supported'); if(isRecordType(left))throw new VibeError(e.loc,'Record equality is not supported; compare fields','MK_TYPE'); if(isEnumType(left))throw new VibeError(e.loc,'Enum equality is not supported; match the variant','MK_TYPE'); return 'bool'; }
         if (e.op === '&&' || e.op === '||') { expect(left,'bool',e.loc); expect(right,'bool',e.loc); return 'bool'; }
         if (e.op === '+' && left === 'string') { expect(right,'string',e.loc); return 'string'; }
         if(left==='f64'){expect(right,'f64',e.loc);return ['<','<=','>','>='].includes(e.op)?'bool':'f64';}

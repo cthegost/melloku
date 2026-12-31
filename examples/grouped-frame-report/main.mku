@@ -1,0 +1,42 @@
+import "model.mku";
+
+// A bucket is immutable; its vector slot can be replaced as frames arrive.
+// Preserve first-seen clip order rather than relying on a host map.
+struct Clip { name:string; frames:int; slow:int; total:int; }
+
+fn add_frame(groups:vec<Clip>,frame:Frame):int {
+  let i=0;
+  let slow=0;
+  if(frame.duration>16){slow=1;}
+  let n=vec::len(groups);
+  while(i<n){
+    let clip=vec::get(groups,i);
+    if(clip.name==frame.name){
+      vec::set(groups,i,Clip(clip.name,clip.frames+1,clip.slow+slow,clip.total+frame.duration));
+      return 0;
+    }
+    i=i+1;
+  }
+  vec::push(groups,Clip(frame.name,1,slow,frame.duration));
+  return 0;
+}
+
+fn main():int {
+  let groups=vec::new<Clip>();
+  let bad=0;
+  while(io::has_line()){
+    match(parse_row(read_line())){
+      Row.Valid(frame){add_frame(groups,frame);}
+      Row.Invalid(){bad=bad+1;}
+    }
+  }
+  let i=0;
+  let n=vec::len(groups);
+  while(i<n){
+    let clip=vec::get(groups,i);
+    print(clip.name+"\t"+to_string(clip.frames)+"\t"+to_string(clip.slow)+"\t"+to_string(clip.total));
+    i=i+1;
+  }
+  print("rejected="+to_string(bad));
+  return 0;
+}

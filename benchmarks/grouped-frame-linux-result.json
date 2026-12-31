@@ -1,0 +1,314 @@
+{
+  "method": "Linux cold elapsed and child max RSS (ru_maxrss, including process startup and runtime; wrapper startup excluded). Same warmed fixture/cache, one warm pass, five rotated paired blocks. Direct Node/Rust linear first-seen grouping, no guest resource contracts; Node materializes the file, Rust streams. No native Melloku text support. Direct controls are not optimised hash maps.",
+  "node": "v24.24.0",
+  "rust": "rustc 1.85.1 (4eb161250 2025-03-15)",
+  "os": "linux x64",
+  "grouped": [
+    {
+      "rows": 4096,
+      "groups": 8,
+      "bytes": 53754,
+      "sha256": "d84931708a24908467d6d2ee570d65a43815fb7a1cd80ff7768f971a26c91bcb",
+      "report_sha256": "849beb84381af27d77b403fcd9b2c761036f3d1d49349635a547861ce4dc0bdb",
+      "p50_ms": {
+        "melloku-cli-run": 557.121,
+        "melloku-cli-wasm": 518.936,
+        "melloku-portable-wasm": 348.72,
+        "node-direct": 250.064,
+        "rust-direct": 6.609
+      },
+      "p50_peak_rss_kib": {
+        "melloku-cli-run": 53648,
+        "melloku-cli-wasm": 55812,
+        "melloku-portable-wasm": 53408,
+        "node-direct": 44360,
+        "rust-direct": 8192
+      },
+      "samples": {
+        "melloku-cli-run": [
+          {
+            "ms": 802.898,
+            "peak_rss_kib": 54400
+          },
+          {
+            "ms": 448.6,
+            "peak_rss_kib": 53648
+          },
+          {
+            "ms": 557.121,
+            "peak_rss_kib": 54248
+          },
+          {
+            "ms": 458.412,
+            "peak_rss_kib": 52708
+          },
+          {
+            "ms": 700.188,
+            "peak_rss_kib": 53540
+          }
+        ],
+        "melloku-cli-wasm": [
+          {
+            "ms": 387.074,
+            "peak_rss_kib": 56656
+          },
+          {
+            "ms": 422.343,
+            "peak_rss_kib": 55460
+          },
+          {
+            "ms": 716.65,
+            "peak_rss_kib": 55812
+          },
+          {
+            "ms": 518.936,
+            "peak_rss_kib": 56084
+          },
+          {
+            "ms": 586.199,
+            "peak_rss_kib": 55288
+          }
+        ],
+        "melloku-portable-wasm": [
+          {
+            "ms": 216.603,
+            "peak_rss_kib": 52988
+          },
+          {
+            "ms": 327.484,
+            "peak_rss_kib": 52928
+          },
+          {
+            "ms": 380.923,
+            "peak_rss_kib": 53408
+          },
+          {
+            "ms": 348.72,
+            "peak_rss_kib": 55488
+          },
+          {
+            "ms": 419.502,
+            "peak_rss_kib": 53584
+          }
+        ],
+        "node-direct": [
+          {
+            "ms": 205.627,
+            "peak_rss_kib": 44232
+          },
+          {
+            "ms": 250.064,
+            "peak_rss_kib": 45000
+          },
+          {
+            "ms": 273.921,
+            "peak_rss_kib": 42700
+          },
+          {
+            "ms": 240.003,
+            "peak_rss_kib": 44496
+          },
+          {
+            "ms": 317.685,
+            "peak_rss_kib": 44360
+          }
+        ],
+        "rust-direct": [
+          {
+            "ms": 6.722,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.343,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 6.609,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 7.654,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 5.731,
+            "peak_rss_kib": 8192
+          }
+        ]
+      }
+    },
+    {
+      "rows": 4096,
+      "groups": 64,
+      "bytes": 55289,
+      "sha256": "737ee103766712bf8e04df415bc4dffa8a09edccce40cbec95cf70cc027b9d2f",
+      "report_sha256": "f4b8bc52b6a5ba9ed825161b4153e1b916681cc3c93865cda9c58774f5af7b60",
+      "p50_ms": {
+        "melloku-cli-run": 710.172,
+        "melloku-cli-wasm": 324.736,
+        "melloku-portable-wasm": 334.69,
+        "node-direct": 255.168,
+        "rust-direct": 3.798
+      },
+      "p50_peak_rss_kib": {
+        "melloku-cli-run": 55508,
+        "melloku-cli-wasm": 55836,
+        "melloku-portable-wasm": 53276,
+        "node-direct": 44360,
+        "rust-direct": 8192
+      },
+      "samples": {
+        "melloku-cli-run": [
+          {
+            "ms": 765.344,
+            "peak_rss_kib": 56476
+          },
+          {
+            "ms": 704.912,
+            "peak_rss_kib": 54336
+          },
+          {
+            "ms": 630.944,
+            "peak_rss_kib": 55284
+          },
+          {
+            "ms": 835.903,
+            "peak_rss_kib": 55508
+          },
+          {
+            "ms": 710.172,
+            "peak_rss_kib": 57580
+          }
+        ],
+        "melloku-cli-wasm": [
+          {
+            "ms": 655.363,
+            "peak_rss_kib": 55888
+          },
+          {
+            "ms": 279.187,
+            "peak_rss_kib": 55332
+          },
+          {
+            "ms": 324.736,
+            "peak_rss_kib": 56232
+          },
+          {
+            "ms": 650.503,
+            "peak_rss_kib": 55232
+          },
+          {
+            "ms": 265.277,
+            "peak_rss_kib": 55836
+          }
+        ],
+        "melloku-portable-wasm": [
+          {
+            "ms": 389.598,
+            "peak_rss_kib": 51436
+          },
+          {
+            "ms": 334.69,
+            "peak_rss_kib": 53276
+          },
+          {
+            "ms": 263.089,
+            "peak_rss_kib": 53308
+          },
+          {
+            "ms": 396.901,
+            "peak_rss_kib": 53340
+          },
+          {
+            "ms": 294.619,
+            "peak_rss_kib": 52708
+          }
+        ],
+        "node-direct": [
+          {
+            "ms": 255.168,
+            "peak_rss_kib": 44612
+          },
+          {
+            "ms": 162.489,
+            "peak_rss_kib": 44360
+          },
+          {
+            "ms": 261.726,
+            "peak_rss_kib": 42692
+          },
+          {
+            "ms": 301.315,
+            "peak_rss_kib": 44356
+          },
+          {
+            "ms": 192.782,
+            "peak_rss_kib": 44360
+          }
+        ],
+        "rust-direct": [
+          {
+            "ms": 16.169,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 3.212,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.42,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 3.341,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 3.798,
+            "peak_rss_kib": 8192
+          }
+        ]
+      }
+    }
+  ],
+  "capacity": {
+    "method": "Resident compiled WASM invocations, exact same guest operation sequence, 4 warm blocks plus 11 alternating timed pairs; capacity is a logical allocation metric checked at exact ±1 budget, not RSS. One reused immutable record.",
+    "n": 16384,
+    "logical_bytes": {
+      "geometric": 262152,
+      "exact": 131112
+    },
+    "p50_ms": {
+      "geometric": 3.297,
+      "exact": 2.978
+    },
+    "samples_ms": {
+      "geometric": [
+        3.297,
+        2.029,
+        6.871,
+        6.153,
+        3.15,
+        2.691,
+        3.11,
+        3.307,
+        3.702,
+        4.941,
+        2.339
+      ],
+      "exact": [
+        3.955,
+        1.839,
+        2.978,
+        2.203,
+        2.463,
+        2.206,
+        3.87,
+        2.509,
+        4.044,
+        3.104,
+        4.475
+      ]
+    }
+  }
+}

@@ -98,3 +98,7 @@ for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku
 ## Streaming input and string search (dev.10)
 
 Use `while(io::has_line()){let line=read_line(); ...}` when the row count is unknown. An empty line is a valid row; invalid data never becomes EOF. `text::find(line,needle):int` returns a scalar offset or -1; an empty needle matches at 0. See the [complete example and host contract](application-core.md).
+
+## Growable record vector (dev.11)
+
+`let frames=vec::new<Frame>(); vec::push(frames,Frame("Intro",16));` creates a typed mutable slot collection. `vec<Frame>` works in function parameters/results; `vec::get` and `vec::pop` return immutable Frame values. `vec::set` replaces a slot with the exact same nominal type; `vec::len` is O(1). Optional initial capacity avoids repeated buffer growth; it is not the length. Assignments share the vector reference. See the [complete grouped report and resource contract](record-vectors.md).

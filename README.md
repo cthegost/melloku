@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.11: typed growable collections.** `vec<Frame>` holds immutable records with checked get/set/push/pop/len, optional initial capacity, cumulative allocation accounting and the existing fuel/cancel contract. The two-module [grouped clip report](docs/record-vectors.md) processes an unknown number of CSV-like TSV groups without parallel arrays. AST/IR/portable WASM, not native AOT or a general generic type system.
+
 **Dev.10: write a real streaming command-line tool.** Typed results now carry application records; `io::has_line()` distinguishes EOF from invalid input, `text::find` returns a Unicode scalar offset, and `--input FILE` grants bounded, buffered read access to a single file. Try `node dist/src/cli.js run examples/frame-report/main.mku --input examples/frame-report/frames.tsv`. Interpreted and portable WASM; C17 text apps are not supported. [Example, measurements and remaining gaps](docs/application-core.md).
 
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
@@ -72,7 +74,7 @@ node demo-wasm/run.cjs
 - AST interpreter (default), typed IR (experimental API), WebAssembly with a checked JavaScript host, and optional C17 AOT packages for a restricted computation subset.
 - Execution budgets: source step fuel, logical allocations, output bytes, call depth, deadline and cancellation; these are language/runtime controls, **not an OS sandbox**.
 
-The language supports acyclic nominal immutable structs and enums in AST/IR/WASM (nested since dev.10), but does not yet have native structs, general collections, generic enums, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
+The language supports acyclic nominal immutable structs and enums in AST/IR/WASM (nested since dev.10), but does not yet have native structs, arbitrary generic collections, generic enums, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
 
 ## Experimental native AOT
 

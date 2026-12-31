@@ -5,6 +5,7 @@ exports.runWasm = runWasm;
 const conversion_1 = require("../runtime/conversion");
 const enum_1 = require("../runtime/enum");
 const f64_array_1 = require("../runtime/f64-array");
+const record_vector_1 = require("../runtime/record-vector");
 const record_1 = require("../runtime/record");
 const int_array_1 = require("../runtime/int-array");
 const strings_1 = require("../runtime/strings");
@@ -33,6 +34,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
     const strings = [...artifact.strings], literalCount = strings.length;
     const records = [];
     const descriptors = artifact.records ?? [];
+    const vectors = [];
     const enumValues = [], enumDescriptors = artifact.enums ?? [];
     let depth = 1, active = false;
     // Imports run only during a call to a trusted VIBE-compiled export (no start section).
@@ -143,6 +145,25 @@ function createWasmRuntime(artifact, write, readLine, options) {
             return v.get(descriptor.name, tag, loc(id));
         };
     }
+    function vector(handle, id) {
+        const v = vectors[handle];
+        if (!v)
+            throw new diagnostics_1.VibeError(loc(id), 'Invalid vector access');
+        return v;
+    }
+    vibe.vec_new_v1 = (capacity, recordId, id) => {
+        const rec = descriptors[recordId];
+        if (!rec)
+            throw new diagnostics_1.VibeError(loc(id), 'Invalid vector record type');
+        const v = new record_vector_1.VibeRecordVector(rec.name, capacity, loc(id), budget), handle = vectors.length;
+        vectors.push(v);
+        return handle;
+    };
+    vibe.vec_length_v1 = (a, id) => vector(a, id).length(loc(id), budget);
+    vibe.vec_get_v1 = (a, i, id) => vector(a, id).get(i, loc(id), budget);
+    vibe.vec_set_v1 = (a, i, v, id) => { const aVec = vector(a, id); (0, record_vector_1.vectorValue)(aVec, records[v], loc(id)); return aVec.set(i, v, loc(id), budget); };
+    vibe.vec_push_v1 = (a, v, id) => { const aVec = vector(a, id); (0, record_vector_1.vectorValue)(aVec, records[v], loc(id)); return aVec.push(v, loc(id), budget); };
+    vibe.vec_pop_v1 = (a, id) => vector(a, id).pop(loc(id), budget);
     const module = new WebAssembly.Module(artifact.bytes);
     // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.
     if (!WebAssembly.Module.imports(module).some(i => i.kind === 'function' && i.module === 'vibe' && i.name === 'step_v1'))
@@ -226,6 +247,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
             }
             arrays.length = 0;
             records.length = 0;
+            vectors.length = 0;
             f64Arrays.length = 0;
             enumValues.length = 0;
             strings.length = literalCount;

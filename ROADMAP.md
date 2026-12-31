@@ -1,5 +1,7 @@
 # Roadmap
 
+**Application gate (dev.11):** a typed growable collection and a real report with dynamic groups now pass on AST/IR/WASM; exercise ownership and allocation limits. Next: practical key/record lookup under the same budgets (linear grouping does not scale to arbitrary cardinality), checked host arguments/output and test/package workflows. Do not equate collection support with generic Rust-like types or native ABI completeness.
+
 **Application gate (dev.10):** one working data-processing CLI with an explicitly granted input file, multi-file domain types and tests. Next priorities: a measured general collection for records, safe host argument and output-file APIs, module-scoped exports and a verifiable package/test workflow. Native strings/aggregates need a separately versioned ABI, not an implicit fallback. See [the audit](docs/application-core.md).
 
 0.2.1-dev.9 is a development candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.

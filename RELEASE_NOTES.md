@@ -1,3 +1,8 @@
+# dev.11: bounded record vectors and grouped report
+
+- Contextual `vec<Record>` type, `vec::new<Record>(optional_capacity)`, len/get/set/push/pop, mutable vector aliasing with immutable nominal values. Capacity bounded at 1,000,000; geometric growth paid cumulatively, no unchecked host handle escape.
+- Grouped multi-module frame-time report with exact output across interpreted, WASM and packaged WASM executions; direct Node/Rust controls and exact capacity-budget tests. [Contract, limits and benchmark](docs/record-vectors.md). No native text/record-vector support.
+
 # dev.10: streaming CLI programs and structured results
 
 - Buffered opt-in file input with bounded lookahead and unchanged shared-stdin behaviour. Unicode scalar-aware substring search. Acyclic, immutable record/enum nesting across modules.

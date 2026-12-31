@@ -1,3 +1,5 @@
+import { isVectorCall } from '../compiler';
+import { callVector } from '../runtime/vector-call';
 import { VibeEnum } from '../runtime/enum';
 import { VibeRecord } from '../runtime/record';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
@@ -33,6 +35,7 @@ export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFuncti
   }
   let depth=0;
   function call(name:string,args:Value[],loc:Location):Value {
+    if(isVectorCall(name))return callVector(name,args,loc,budget);
     const native=natives.get(name); if (native) { budget.check(loc); const v=native(args,loc,budget); budget.check(loc); return v; }
     if (depth >= MAX_CALL_DEPTH) throw new VibeError(loc,'Call depth limit exceeded');
     depth++; try { return invoke(name,args,loc); } finally { depth--; }

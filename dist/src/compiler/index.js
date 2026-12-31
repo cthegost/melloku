@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enumType = exports.recordType = exports.VibeError = void 0;
+exports.enumType = exports.recordType = exports.recordVectorType = exports.VibeError = void 0;
+exports.isRecordVectorType = isRecordVectorType;
+exports.isVectorCall = isVectorCall;
 exports.isRecordType = isRecordType;
 exports.isEnumType = isEnumType;
 exports.displayType = displayType;
@@ -12,13 +14,17 @@ const signatures_1 = require("../stdlib/signatures");
 const diagnostics_1 = require("./diagnostics");
 var diagnostics_2 = require("./diagnostics");
 Object.defineProperty(exports, "VibeError", { enumerable: true, get: function () { return diagnostics_2.VibeError; } });
+const recordVectorType = (name) => `vec:${name}`;
+exports.recordVectorType = recordVectorType;
+function isRecordVectorType(type) { return type.startsWith("vec:"); }
+function isVectorCall(name) { return name.startsWith("vec::") && /^vec::(?:new<[A-Za-z_][A-Za-z0-9_]*>|len|push|get|set|pop)$/.test(name); }
 const recordType = (name) => `record:${name}`;
 exports.recordType = recordType;
 function isRecordType(type) { return type.startsWith('record:'); }
 const enumType = (name) => `enum:${name}`;
 exports.enumType = enumType;
 function isEnumType(type) { return type.startsWith('enum:'); }
-function displayType(type) { return isRecordType(type) ? type.slice(7) : isEnumType(type) ? type.slice(5) : type; }
+function displayType(type) { return isRecordVectorType(type) ? `vec<${type.slice(4)}>` : isRecordType(type) ? type.slice(7) : isEnumType(type) ? type.slice(5) : type; }
 const keywords = new Set(['import', 'fn', 'let', 'return', 'if', 'else', 'while', 'true', 'false', 'int', 'bool', 'string', 'int_array']);
 function lex(source, file) {
     const tokens = [];
@@ -205,6 +211,11 @@ class Parser {
         this.take();
         if (t.text === 'int' || t.text === 'f64' || t.text === 'bool' || t.text === 'string' || t.text === 'int_array' || t.text === 'f64_array')
             return t.text;
+        if (t.text === 'vec' && this.match('<')) {
+            const name = this.id().text;
+            this.expect('>');
+            return (0, exports.recordVectorType)(name);
+        }
         return (0, exports.recordType)(t.text);
     }
     block() { this.expect('{'); const out = []; while ((this.peek().kind === 'string' || this.peek().text !== '}') && this.peek().kind !== 'eof')
@@ -345,6 +356,10 @@ class Parser {
             this.take();
             const member = this.id();
             name += '::' + member.text;
+            if (name === 'vec::new' && this.match('<')) {
+                name += '<' + this.id().text + '>';
+                this.expect('>');
+            }
             if (this.peek().kind !== 'symbol' || this.peek().text !== '(')
                 throw new diagnostics_1.VibeError(member.loc, 'Expected a qualified function call');
         }

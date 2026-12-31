@@ -10,6 +10,7 @@ export class VibeRecord<T> {
     if(values.length<1||values.length>32)throw new VibeError(loc,'Invalid record constructor arguments');
     budget.check(loc);budget.reserve(16+8*values.length,loc);this.fields=Object.freeze([...values]);Object.freeze(this);budget.check(loc);
   }
+  isNominal(name:string):boolean{return name===this.nominal;}
   get(name:string,index:number,loc:Location):T {
     if(name!==this.nominal||!Number.isSafeInteger(index)||index<0||index>=this.fields.length)throw new VibeError(loc,'Invalid record access');
     return this.fields[index]!;

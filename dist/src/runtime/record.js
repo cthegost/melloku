@@ -18,6 +18,7 @@ class VibeRecord {
         Object.freeze(this);
         budget.check(loc);
     }
+    isNominal(name) { return name === this.nominal; }
     get(name, index, loc) {
         if (name !== this.nominal || !Number.isSafeInteger(index) || index < 0 || index >= this.fields.length)
             throw new diagnostics_1.VibeError(loc, 'Invalid record access');
