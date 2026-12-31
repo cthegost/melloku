@@ -3,9 +3,9 @@ import { IRProgram, Instruction, IRFunction } from '../ir';
 import { readMellokuEnvironment,MAX_CALL_DEPTH } from '../runtime/limits';
 import { structuredRegions, type Region } from './structure';
 import { proveReadOnlyLoop,type ProvenLoop } from './proven-loop';
-import { LINEAR_BUFFER_ACTIVE,LINEAR_BUFFER_LENGTH,LINEAR_BUFFER_DATA,LINEAR_BUFFER_CAPACITY,INLINE_DEPTH_OFFSET } from './linear-buffer';
+import { LINEAR_BUFFER_ACTIVE,LINEAR_BUFFER_LENGTH,LINEAR_BUFFER_DATA,LINEAR_BUFFER_CAPACITY,INLINE_DEPTH_OFFSET,WIDE_LINEAR_MEMORY_PAGES,WIDE_LINEAR_OUTPUT_LENGTH_PLUS_ONE,WIDE_LINEAR_OUTPUT_DATA,WIDE_LINEAR_INPUT_CAPACITY } from './linear-buffer';
 
-export type WasmArtifact = { bytes:Uint8Array; locations:Location[]; strings:string[]; functions?: {name:string; params:string[]; result:string; entry?:Location}[]; records?:{name:string; fields:string[]}[]; enums?:{name:string;variants:{name:string;payload?:string}[]}[]; controlFlow?:{structured:string[];fallback:string[]}; inlineMeter?:true; linearBuffer?:true; inlineDepth?:true; provenLoops?:{function:string;loopStart:number;iterationCost:number;exitCost:number}[] };
+export type WasmArtifact = { bytes:Uint8Array; locations:Location[]; strings:string[]; functions?: {name:string; params:string[]; result:string; entry?:Location}[]; records?:{name:string; fields:string[]}[]; enums?:{name:string;variants:{name:string;payload?:string}[]}[]; controlFlow?:{structured:string[];fallback:string[]}; inlineMeter?:true; linearBuffer?:true; wideLinearBuffer?:true; inlineDepth?:true; provenLoops?:{function:string;loopStart:number;iterationCost:number;exitCost:number}[] };
 const originalImports=['add','sub','mul','div','rem','neg','print','print_bool','print_string','concat','string_eq','read_line','enter','exit','parse_int','to_string_int','to_string_bool','is_int','string_length','string_slice','int_array_new','int_array_length','int_array_get','int_array_set','step_v1'] as const;
 function u32(n:number):number[] { const out:number[]=[]; do { let b=n%128; n=Math.floor(n/128); if (n) b|=128; out.push(b); } while(n); return out; }
 function signedPositive(n:number):number[] { const bytes=u32(n); if ((bytes[bytes.length-1]! & 0x40)!==0) { bytes[bytes.length-1]! |= 0x80; bytes.push(0); } return bytes; }
@@ -15,7 +15,7 @@ function section(id:number,body:number[]):number[] { return [id,...u32(body.leng
 function f64(value:number):number[] { const b=new ArrayBuffer(8); new DataView(b).setFloat64(0,value,true); return [...new Uint8Array(b)]; }
 function type(params:number[],result:number[]):number[] { return [0x60,...vec(params.map(x=>[x])),...vec(result.map(x=>[x]))]; }
 const F64=0x7c, I32=0x7f, I64=0x7e;
-export type WasmBuildOptions = Readonly<{ integerArithmetic?: 'inline' | 'host'; controlFlow?:'dispatch'|'structured'; meter?:'host'|'inline'; buffer?:'host'|'linear'; depth?:'host'|'inline'; loop?:'checked'|'proved'; countDispatch?:boolean; countHot?:boolean }>;
+export type WasmBuildOptions = Readonly<{ integerArithmetic?: 'inline' | 'host'; controlFlow?:'dispatch'|'structured'; meter?:'host'|'inline'; buffer?:'host'|'linear'|'linear-wide'; depth?:'host'|'inline'; loop?:'checked'|'proved'; countDispatch?:boolean; countHot?:boolean }>;
 /** Build-time selection only. Both modes share exactly the same runtime checks and ABI. */
 export function wasmBuildOptionsFromEnv(env:Readonly<Record<string,string|undefined>>):WasmBuildOptions {
   const option=readMellokuEnvironment(env,'VIBE_WASM_ARITHMETIC'),flow=readMellokuEnvironment(env,'VIBE_WASM_CONTROL_FLOW'),meter=readMellokuEnvironment(env,'VIBE_WASM_METER'),buffer=readMellokuEnvironment(env,'VIBE_WASM_BUFFER'),depth=readMellokuEnvironment(env,'VIBE_WASM_DEPTH'),loop=readMellokuEnvironment(env,'VIBE_WASM_LOOP');
@@ -23,7 +23,7 @@ export function wasmBuildOptionsFromEnv(env:Readonly<Record<string,string|undefi
   if(arithmetic!==undefined&&arithmetic!=='inline'&&arithmetic!=='host')throw new RangeError(option!.name+' must be inline or host');
   if(control!==undefined&&control!=='dispatch'&&control!=='structured')throw new RangeError(flow!.name+' must be dispatch or structured');
   if(mode!==undefined&&mode!=='host'&&mode!=='inline')throw new RangeError(meter!.name+' must be host or inline');
-  if(storage!==undefined&&storage!=='host'&&storage!=='linear')throw new RangeError(buffer!.name+' must be host or linear');
+  if(storage!==undefined&&storage!=='host'&&storage!=='linear'&&storage!=='linear-wide')throw new RangeError(buffer!.name+' must be host, linear or linear-wide');
   if(callDepth!==undefined&&callDepth!=='host'&&callDepth!=='inline')throw new RangeError(depth!.name+' must be host or inline');
   if(loopMode!==undefined&&loopMode!=='checked'&&loopMode!=='proved')throw new RangeError(loop!.name+' must be checked or proved');
   return {...(arithmetic===undefined?{}:{integerArithmetic:arithmetic}),...(control===undefined?{}:{controlFlow:control}),...(mode===undefined?{}:{meter:mode}),...(storage===undefined?{}:{buffer:storage}),...(callDepth===undefined?{}:{depth:callDepth}),...(loopMode===undefined?{}:{loop:loopMode})};
@@ -50,8 +50,8 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
     fn.code.some(i=>i.op==='const' && i.type==='f64' || (i.op==='binary'||i.op==='unary') && i.operandType==='f64' || i.op==='call' && (i.resultType==='f64'||i.argumentTypes.includes('f64'))));
   const usesF64Array=program.functions.some(fn=>[...fn.params,...fn.locals,fn.result].includes('f64_array') ||
     fn.code.some(i=>i.op==='call'&&(i.resultType==='f64_array'||i.argumentTypes.includes('f64_array'))));
-  const buffer=options.buffer??'host';if(buffer!=='host'&&buffer!=='linear')throw new RangeError('Invalid WASM buffer mode');
-  const linearBuffer=buffer==='linear'&&usesF64Array;
+  const buffer=options.buffer??'host';if(buffer!=='host'&&buffer!=='linear'&&buffer!=='linear-wide')throw new RangeError('Invalid WASM buffer mode');
+  const linearBuffer=buffer!=='host'&&usesF64Array,wideLinearBuffer=buffer==='linear-wide'&&usesF64Array;
   const records=program.records??[],recordIds=new Map(records.map((d,i)=>[d.name,i]));
   const counts=[...new Set(program.functions.flatMap(fn=>fn.code.filter((i):i is Extract<Instruction,{op:'record_new'}>=>i.op==='record_new').map(i=>i.fieldTypes.length)))].sort((a,b)=>a-b);
   const numberImports=usesFloat?[...originalImports,'f64_rem','f64_to_int','f64_from_int','f64_sqrt','f64_is_finite']:originalImports;
@@ -231,6 +231,38 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
         }
         else if(fast?.leaves.has(i)){hot(8);inlineLeaf(fast.leaves.get(i)!,base);}
         else if(ins.name==='print') code.push(...get(base),...position(ins.loc),0x10,...u32(ins.argumentTypes[0]==='bool'?7:ins.argumentTypes[0]==='string'?8:6));
+        else if(wideLinearBuffer&&['f64_array_get','f64_array_length','f64_array_set'].includes(ins.name)){
+          // Two disjoint fixed slots, active only on trusted, quiet scoped
+          // input and the first guest allocation. Each operation validates
+          // handle and integral bounds; otherwise the original host import
+          // supplies the precise source-located error/polling behavior.
+          const index=base+1,valueGuard=ins.name!=='f64_array_length',write=ins.name==='f64_array_set',pos=position(ins.loc);
+          hot(write?9:valueGuard?2:5);
+          const read32=(offset:number)=>[0x41,...signedPositive(offset),0x28,2,0];
+          const address=(offset:number)=>[...get(index),0xab,0x41,3,0x74,0x41,...signedPositive(offset),0x6a];
+          // A single cheap outer branch makes active/oversized/unscoped
+          // calls go straight to the original imports, with no index tests.
+          code.push(0x02,F64,...read32(LINEAR_BUFFER_ACTIVE),0x04,0x40);
+          for(const [handle,flag,length,data,encoded] of [
+            [0,LINEAR_BUFFER_ACTIVE,LINEAR_BUFFER_LENGTH,LINEAR_BUFFER_DATA,0],
+            [1,WIDE_LINEAR_OUTPUT_LENGTH_PLUS_ONE,WIDE_LINEAR_OUTPUT_LENGTH_PLUS_ONE,WIDE_LINEAR_OUTPUT_DATA,1],
+          ]){
+            const len=[...read32(length!),...(encoded?[0x41,1,0x6b]:[]),0xb8];
+            code.push(...get(base),0x44,...f64(handle!),0x61);
+            if(encoded)code.push(...read32(flag!),0x45,0x45,0x71);
+            if(valueGuard)code.push(...get(index),0x44,...f64(0),0x66,0x71,
+              ...get(index),...len,0x63,0x71,
+              ...get(index),...get(index),0x9d,0x61,0x71);
+            code.push(0x04,0x40);
+            if(write)code.push(...address(data!),...get(base+2),0x39,3,0,...get(base+2));
+            else if(valueGuard)code.push(...address(data!),0x2b,3,0);
+            else code.push(...len);
+            code.push(0x0c,2,0x0b); // return f64 from block on checked success
+          }
+          code.push(0x0b);
+          for(let n=0;n<count;n++)code.push(...get(base+n));
+          code.push(...pos,0x10,...u32(imports.indexOf(ins.name)),0x0b);
+        }
         else if(linearBuffer&&(ins.name==='f64_array_get'||ins.name==='f64_array_length')){
           // Only the scoped incoming array owns this page slot. Runtime sets
           // the active flag only after a validated private snapshot, and
@@ -326,7 +358,7 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
        ...i,0x44,...f64(0),0x66,0x71,
        ...i,...n,0x63,0x71,
        ...n,...load32(LINEAR_BUFFER_LENGTH),0xb8,0x65,0x71,
-       ...load32(LINEAR_BUFFER_LENGTH),0x41,...signedPositive(LINEAR_BUFFER_CAPACITY),0x4d,0x71,
+       ...load32(LINEAR_BUFFER_LENGTH),0x41,...signedPositive(wideLinearBuffer?WIDE_LINEAR_INPUT_CAPACITY:LINEAR_BUFFER_CAPACITY),0x4d,0x71,
        ...i,...i,0x9d,0x61,0x71,...n,...n,0x9d,0x61,0x71);
     if(proof.leaves.size)code.push(...load32(INLINE_DEPTH_OFFSET),0x41,0,0x4b,0x71,
        ...load32(INLINE_DEPTH_OFFSET),0x41,...signedPositive(MAX_CALL_DEPTH),0x49,0x71);
@@ -392,10 +424,11 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
   const importTypes=[0,0,0,0,0,1,1,1,1,0,0,2,3,4,1,1,1,1,1,5,1,1,0,5,3,...(usesFloat?[0,1,1,1,1]:[]),...(usesF64Array?[1,1,0,5]:[]),...recordTypes,...enumTypes,...(options.countDispatch?[4]:[]),...(inlineMeter?[3]:[]),...(inlineDepth?[3]:[]),...(options.countHot?[3]:[])];
   const imported=section(2,vec(imports.map((n,i)=>[...name('vibe'),...name(n),0x00,...u32(importTypes[i]!)])));
   const funcs=section(3,vec(functionTypes.map(idx=>u32(idx))));
-  const memory=(inlineMeter||linearBuffer||inlineDepth)?section(5,vec([[0x01,...u32(1),...u32(1)]])):[];
+  const pages=wideLinearBuffer?WIDE_LINEAR_MEMORY_PAGES:1;
+  const memory=(inlineMeter||linearBuffer||inlineDepth)?section(5,vec([[0x01,...u32(pages),...u32(pages)]])):[];
   const exports=section(7,vec([[...name('main'),0x00,...u32(functionIndices.get('main')!)],...program.functions.map(fn=>[...name(`vibe_${fn.name}`),0x00,...u32(functionIndices.get(fn.name)!)]),...(inlineMeter?[[...name('vibe_meter'),0x02,...u32(0)]]:[]),...(linearBuffer?[[...name('vibe_buffer'),0x02,...u32(0)]]:[]),...(inlineDepth?[[...name('vibe_depth'),0x02,...u32(0)]]:[])]));
   const bodies=section(10,vec(program.functions.map(fn=>{const body=emitFunction(fn); return [...u32(body.length),...body];})));
-  return {bytes:Uint8Array.from([0,97,115,109,1,0,0,0,...types,...imported,...funcs,...memory,...exports,...bodies]),locations,strings,functions:program.functions.map(fn=>({name:fn.name,params:fn.params,result:fn.result,...(fn.params.includes('f64_array')?{entry:fn.loc}:{})})),...(records.length?{records:records.map(d=>({name:d.name,fields:d.fields.map(f=>f.type)}))}:{}),...(enums.length?{enums:enums.map(d=>({name:d.name,variants:d.variants.map(v=>({name:v.name,...(v.payload!==undefined?{payload:v.payload}:{})}))}))}:{}),...(control==='structured'?{controlFlow:flowReport}:{}),...(inlineMeter?{inlineMeter:true as const}:{}),...(linearBuffer?{linearBuffer:true as const}:{}),...(inlineDepth?{inlineDepth:true as const}:{}),...(loop==='proved'?{provenLoops:loopReport}:{})};
+  return {bytes:Uint8Array.from([0,97,115,109,1,0,0,0,...types,...imported,...funcs,...memory,...exports,...bodies]),locations,strings,functions:program.functions.map(fn=>({name:fn.name,params:fn.params,result:fn.result,...(fn.params.includes('f64_array')?{entry:fn.loc}:{})})),...(records.length?{records:records.map(d=>({name:d.name,fields:d.fields.map(f=>f.type)}))}:{}),...(enums.length?{enums:enums.map(d=>({name:d.name,variants:d.variants.map(v=>({name:v.name,...(v.payload!==undefined?{payload:v.payload}:{})}))}))}:{}),...(control==='structured'?{controlFlow:flowReport}:{}),...(inlineMeter?{inlineMeter:true as const}:{}),...(linearBuffer?{linearBuffer:true as const}:{}),...(wideLinearBuffer?{wideLinearBuffer:true as const}:{}),...(inlineDepth?{inlineDepth:true as const}:{}),...(loop==='proved'?{provenLoops:loopReport}:{})};
 }
 
 export { createWasmRuntime, runWasm } from './host';

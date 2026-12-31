@@ -1,0 +1,16 @@
+{
+  "size": 1024,
+  "active": false,
+  "wide": true,
+  "resultLength": 1024,
+  "allScores": 0.25,
+  "counts": {
+    "div": 1,
+    "f64_array_new": 1
+  },
+  "proof": [],
+  "logicalInputAllocation": 65552,
+  "logicalGuestOutputAllocation": 8208,
+  "logicalCopyOutAllocation": 8208,
+  "rawOutputBudgetBytes": 8192
+}

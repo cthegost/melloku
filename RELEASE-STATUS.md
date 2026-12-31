@@ -1,6 +1,6 @@
 # Unreleased candidate
 
-Development candidate metadata: 0.2.1-dev.7. This is branch-ready source, not a tagged release, npm publication or native binary distribution. Project-owned candidate code: [MIT + No Claude 1.0](LICENSE). Existing third-party terms are unchanged.
+Development candidate metadata: 0.2.1-dev.8. This is branch-ready source, not a tagged release, npm publication or native binary distribution. Project-owned candidate code: [MIT + No Claude 1.0](LICENSE). Existing third-party terms are unchanged.
 
 ## Previous release: Melloku 0.2.0
 

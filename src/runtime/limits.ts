@@ -96,6 +96,15 @@ export class ExecutionBudget {
     if(bytes>this.allocation) throw new VibeError(loc,'Execution allocation limit exceeded');
     this.allocation-=bytes;
   }
+  /** Logical binary payload transferred to the host by an explicit typed
+   * result API. Text and binary payload share the invocation output budget. */
+  reserveBinaryOutput(bytes:number,loc:Location):void {
+    executionLimit('binary output bytes',bytes);
+    this.check(loc);
+    if(bytes>this.output)throw new VibeError(loc,'Execution output limit exceeded');
+    this.output-=bytes;
+    this.check(loc);
+  }
   string(units:number,loc:Location):void { this.reserve(16 + 2 * units,loc); }
   concat(a:string,b:string,loc:Location):string {
     this.string(a.length+b.length,loc); return a+b;

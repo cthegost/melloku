@@ -11,7 +11,7 @@ function packageWasm(artifact, destination) {
         (0, node_fs_1.mkdirSync)((0, node_path_1.join)(destination, 'runtime'));
         (0, node_fs_1.mkdirSync)((0, node_path_1.join)(destination, 'compiler'));
         (0, node_fs_1.writeFileSync)((0, node_path_1.join)(destination, 'program.wasm'), artifact.bytes);
-        (0, node_fs_1.writeFileSync)((0, node_path_1.join)(destination, 'program.json'), JSON.stringify({ version: 1, locations: artifact.locations, strings: artifact.strings, functions: artifact.functions, records: artifact.records, enums: artifact.enums, controlFlow: artifact.controlFlow, inlineMeter: artifact.inlineMeter, linearBuffer: artifact.linearBuffer, inlineDepth: artifact.inlineDepth, provenLoops: artifact.provenLoops }) + '\n');
+        (0, node_fs_1.writeFileSync)((0, node_path_1.join)(destination, 'program.json'), JSON.stringify({ version: 1, locations: artifact.locations, strings: artifact.strings, functions: artifact.functions, records: artifact.records, enums: artifact.enums, controlFlow: artifact.controlFlow, inlineMeter: artifact.inlineMeter, linearBuffer: artifact.linearBuffer, wideLinearBuffer: artifact.wideLinearBuffer, inlineDepth: artifact.inlineDepth, provenLoops: artifact.provenLoops }) + '\n');
         const dist = (0, node_path_1.resolve)(__dirname, '..');
         (0, node_fs_1.copyFileSync)((0, node_path_1.resolve)(dist, '../../LICENSE'), (0, node_path_1.join)(destination, 'MELLOKU-LICENSE.txt'));
         for (const file of ['wasm/host.js', 'wasm/linear-buffer.js', 'runtime/limits.js', 'runtime/conversion.js', 'runtime/strings.js', 'runtime/int-array.js', 'runtime/f64-array.js', 'runtime/record.js', 'runtime/enum.js', 'compiler/diagnostics.js', 'input.js'])

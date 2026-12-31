@@ -1,3 +1,10 @@
+# dev.8: Typed array result and bounded wide private WASM arena
+
+- `callF64ArrayResult` accepts exact f64_array → f64_array signatures, validates scoped result handles, returns an independent copy, charges input/guest/result allocation and binary output bytes in the original shared output budget. Guest alias semantics, checked indices, exact integer/f64 semantics, cancellation and reentrant call guard remain.
+- Optional `buffer:'linear-wide'` (six fixed pages, 384 KiB per instance) enables checked direct read/write for two disjoint private slots. Bound: 40956 input f64 values and 8192 values in first guest array; 5119 packed ROI supported, 5120 falls back. No default or old bytecode/metadata change.
+- Public anonymized fractional ROI batch example, complete per-record bitwise outputs. Lab08 one-call bulk improved quiet 1023 ROI 2401.24→128.08 µs vs scalar VM (7/7); Lab09 final paired quiet 1024 790.72→118.86 (6/7), 4096 3686.92→1138.44 (7/7). Distinct runs, no compounded comparisons. JS/Rust copied controls remain faster; active/cold/oversized/default/app replacement NO-GO. [Exact contract and both series](docs/ROI-BULK.md).
+- Fresh Linux x64 dev.8: 262 PASS /265, three existing platform/asset skips, zero failures; portable/native stock/S1 smoke and browser build/syntax. Exact 640 previous artifacts and runtime results compared with Lab08; current implementation matches verified Lab09. Version metadata and migration test updated, no dependencies changed.
+
 # dev.7: Exact inline call depth and conservative guarded pure-loop proof
 
 - Two further WASM opt-in modes, retaining the exact original checked/default behavior. Inline call depth uses the same limit and source-located errors. The proved loop accepts only a restricted no-effect/no-trap bounded read-only shape and runtime guards (incl exact full fuel); otherwise executes the unchanged checked loop. Active polling and existing checked integer/IEEE runtime semantics retained.

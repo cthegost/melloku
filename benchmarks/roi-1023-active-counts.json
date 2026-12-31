@@ -1,0 +1,19 @@
+{
+  "size": 1023,
+  "active": true,
+  "resultLength": 1023,
+  "allScores": 0.25,
+  "counts": {
+    "step_v1": 17397,
+    "f64_array_length": 1,
+    "div": 1,
+    "f64_array_new": 1,
+    "f64_array_get": 8184,
+    "f64_array_set": 1023
+  },
+  "proof": [],
+  "logicalInputAllocation": 65488,
+  "logicalGuestOutputAllocation": 8200,
+  "logicalCopyOutAllocation": 8200,
+  "rawOutputBudgetBytes": 8184
+}

@@ -1,0 +1,39 @@
+// Exact roi_overlap body from the existing public fractional ROI fixture.
+// Fractional ROI overlap, in pixel coordinates. Preconditions: all coordinates
+// and extents finite; widths/heights strictly positive. Return fraction of A
+// inside B, on ordinary bounded frame rectangles. No integer pixel rounding.
+fn roi_overlap(ax:f64, ay:f64, aw:f64, ah:f64, bx:f64, by:f64, bw:f64, bh:f64):f64 {
+  let left = ax;
+  if (bx > left) { left = bx; }
+  let top = ay;
+  if (by > top) { top = by; }
+  let right = ax + aw;
+  if (bx + bw < right) { right = bx + bw; }
+  let bottom = ay + ah;
+  if (by + bh < bottom) { bottom = by + bh; }
+  if (right <= left || bottom <= top) { return 0.0; }
+  return (right - left) * (bottom - top) / (aw * ah);
+}
+
+
+// A packed sequence of (ax,ay,aw,ah,bx,by,bw,bh) records. The host wrapper
+// validates its ordinary finite frame-rectangle contract. Non-multiple of
+// eight input cannot yield a partial output: the checked get will trap.
+fn roi_overlap_batch(packed:f64_array):f64_array {
+  let length=f64_array_length(packed);
+  let result=f64_array_new(length/8);
+  let p=0;
+  let i=0;
+  while(p<length){
+    let overlap=roi_overlap(
+      f64_array_get(packed,p),f64_array_get(packed,p+1),
+      f64_array_get(packed,p+2),f64_array_get(packed,p+3),
+      f64_array_get(packed,p+4),f64_array_get(packed,p+5),
+      f64_array_get(packed,p+6),f64_array_get(packed,p+7));
+    f64_array_set(result,i,overlap);
+    p=p+8;
+    i=i+1;
+  }
+  return result;
+}
+fn main():int{return 0;}

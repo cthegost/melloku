@@ -1,4 +1,4 @@
-# Dev.6–dev.7 experimental WASM performance modes
+# Dev.6–dev.8 experimental WASM performance modes
 
 These are **explicit opt-ins**, not new language features, general sandboxing or claims that Melloku is faster than Rust/JS. Default remains dispatch control flow, host metering, host array storage, host call depth and checked loops; the existing inline checked integer arithmetic default is unchanged. No native or AST/IR semantic changes. The artifact metadata and bytecode of previous builds stay identical without the new options.
 
@@ -9,10 +9,11 @@ These are **explicit opt-ins**, not new language features, general sandboxing or
 | controlFlow | MELLOKU_WASM_CONTROL_FLOW=structured | dispatch | structured control lowering (Lab03) |
 | meter | MELLOKU_WASM_METER=inline | host | exact source-step i64 fuel (Lab04) |
 | buffer | MELLOKU_WASM_BUFFER=linear | host | bounded private input buffer (Lab05) |
+| buffer | MELLOKU_WASM_BUFFER=linear-wide | host | fixed six-page private input/first guest output arena (Lab09, dev.8) |
 | depth | MELLOKU_WASM_DEPTH=inline | host | exact call-depth counter (Lab06, dev.7) |
 | loop | MELLOKU_WASM_LOOP=proved | checked | guarded read-only bounded reduction (Lab07, dev.7) |
 
-VIBE_WASM_* aliases also work; contradictory values are errors. These options compose and do not silently change other options. `wasm` and `build-wasm` CLI accept these environment settings; a standalone WASM package includes the matching runner/metadata. `countDispatch and countHot` is internal instrumentation only, not a speed mode. New opt-in artifacts require the matching runtime, while the current host can run prior metered artifacts.
+For typed array results and the deliberately bounded wide arena, see [ROI bulk contract and paired measurements](ROI-BULK.md). Prior modes and default remain unchanged. VIBE_WASM_* aliases also work; contradictory values are errors. These options compose and do not silently change other options. `wasm` and `build-wasm` CLI accept these environment settings; a standalone WASM package includes the matching runner/metadata. `countDispatch and countHot` is internal instrumentation only, not a speed mode. New opt-in artifacts require the matching runtime, while the current host can run prior metered artifacts.
 
 Run the included RMS example (the CLI main itself creates a guest array, not the scoped bulk input):
 ~~~sh
