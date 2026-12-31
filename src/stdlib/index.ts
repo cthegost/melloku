@@ -1,3 +1,4 @@
+import { GuestArguments } from '../runtime/guest-args';
 import { VibeF64Array } from '../runtime/f64-array';
 import { VibeIntArray } from '../runtime/int-array';
 import { VibeError } from '../compiler';
@@ -5,7 +6,8 @@ import { type LineInput, ExecutionBudget } from '../runtime/limits';
 import { NativeFunction } from '../runtime';
 import { isInteger, parseInteger, floatToInteger } from '../runtime/conversion';
 import { stringFind, stringLength, stringSlice } from '../runtime/strings';
-export function standardLibrary(write:(text:string)=>void, readLine?:LineInput): ReadonlyMap<string,NativeFunction> {
+export function standardLibrary(write:(text:string)=>void, readLine?:LineInput,guestArgs?:readonly string[]): ReadonlyMap<string,NativeFunction> {
+  const argv=new GuestArguments(guestArgs);
   return new Map<string,NativeFunction>([
     ['int_array_new',(args,loc,budget=new ExecutionBudget())=>{if(args.length!==1||typeof args[0]!=='number')throw new VibeError(loc,'int_array_new expects one int');return new VibeIntArray(args[0],loc,budget);}],
     ['int_array_length',(args,loc)=>{if(args.length!==1||!(args[0] instanceof VibeIntArray))throw new VibeError(loc,'int_array_length expects an array');return args[0].length();}],
@@ -26,6 +28,8 @@ export function standardLibrary(write:(text:string)=>void, readLine?:LineInput):
     ['is_finite',(args,loc)=>{if(args.length!==1||typeof args[0]!=='number')throw new VibeError(loc,'is_finite expects one f64');return Number.isFinite(args[0]);}],
     ['to_string',(args,loc,budget=new ExecutionBudget())=>{ if (args.length!==1 || (typeof args[0]!=='number' && typeof args[0]!=='boolean')) throw new VibeError(loc,'to_string expects one int, f64 or bool'); const value=String(args[0]);budget.string(value.length,loc);return value; }],
     ['print',(args,loc,budget=new ExecutionBudget())=>{ if (args.length !== 1) throw new VibeError(loc,`Function 'print' expects 1 argument, got ${args.length}`); const value=args[0]!; budget.writeLine(String(value),write,loc); return value; }],
+    ['io::arg_count',(args,loc,budget=new ExecutionBudget())=>{if(args.length)throw new VibeError(loc,'io::arg_count expects no arguments');return argv.count(loc,budget);}],
+    ['io::arg',(args,loc,budget=new ExecutionBudget())=>{if(args.length!==1||typeof args[0]!=='number')throw new VibeError(loc,'io::arg expects one int');return argv.get(args[0],loc,budget);}],
     ['io::has_line',(args,loc,budget=new ExecutionBudget())=>{if(args.length)throw new VibeError(loc,'io::has_line expects no arguments');return budget.inputAvailable(readLine,loc);}],
     ['read_line',(args,loc,budget=new ExecutionBudget())=>{ if (args.length !== 0) throw new VibeError(loc,`Function 'read_line' expects 0 arguments, got ${args.length}`); return budget.readText(readLine,loc); }],
   ]);

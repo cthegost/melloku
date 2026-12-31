@@ -1,0 +1,220 @@
+{
+  "method": "Component: same UTF-8 lines and bytes, rotated 11 timed pairs after two warm pairs, actual synchronous file write calls counted; each file opened exclusively, fsync data in both modes. Candidate adds private staged file + exclusive hard-link commit; direct control writes the final file line-by-line. Cold: two actual verified CLI/portable programs, identical prior dev12 source/fixture/output, old stdout redirected to exclusively created file and fsynced by parent, new --output performs fsync and atomic commit inside child. Warm OS cache/filesystem, one warm + seven rotating paired blocks. Includes target startup/parse/VM/file work; output asserted each time. No generic language speed or crash-durable directory claim.",
+  "node": "v24.24.0",
+  "os": "linux x64",
+  "cold": [
+    {
+      "rows": 512,
+      "output_bytes": 10485,
+      "sha256": "cd8b55951a3e1d81d6faf303e2119a584b179859ff154c9122a9f8f34b54453f",
+      "p50_ms": {
+        "dev12-cli-stdout-file": 228.159,
+        "dev13-cli-atomic": 196.476,
+        "dev12-portable-stdout-file": 210.807,
+        "dev13-portable-atomic": 203.558
+      },
+      "samples_ms": {
+        "dev12-cli-stdout-file": [
+          196.883,
+          235.201,
+          238.92,
+          171.433,
+          256.876,
+          219.247,
+          228.159
+        ],
+        "dev13-cli-atomic": [
+          306.405,
+          229.225,
+          270.779,
+          173.595,
+          175.642,
+          196.476,
+          185.263
+        ],
+        "dev12-portable-stdout-file": [
+          272.882,
+          139.437,
+          198.765,
+          210.807,
+          214.047,
+          247.932,
+          168.158
+        ],
+        "dev13-portable-atomic": [
+          195.824,
+          264.453,
+          282.988,
+          134.585,
+          203.558,
+          184.101,
+          203.693
+        ]
+      },
+      "wins": {
+        "cli": 4,
+        "portable": 4
+      }
+    },
+    {
+      "rows": 8192,
+      "output_bytes": 167675,
+      "sha256": "3b1d7dbb43fed58bc7d84cb09207482d8a43353d89eef7443caf79f4dce53d06",
+      "p50_ms": {
+        "dev12-cli-stdout-file": 451.177,
+        "dev13-cli-atomic": 409.746,
+        "dev12-portable-stdout-file": 341.607,
+        "dev13-portable-atomic": 302.112
+      },
+      "samples_ms": {
+        "dev12-cli-stdout-file": [
+          679.603,
+          573.505,
+          451.177,
+          361.818,
+          553.992,
+          342.217,
+          373.386
+        ],
+        "dev13-cli-atomic": [
+          409.746,
+          427.81,
+          419.35,
+          578.207,
+          323.314,
+          318.054,
+          388.34
+        ],
+        "dev12-portable-stdout-file": [
+          413.004,
+          341.607,
+          259.641,
+          244.773,
+          349.204,
+          285.095,
+          408.968
+        ],
+        "dev13-portable-atomic": [
+          284.817,
+          302.112,
+          435.035,
+          211.383,
+          335.882,
+          375.791,
+          227.128
+        ]
+      },
+      "wins": {
+        "cli": 5,
+        "portable": 5
+      }
+    }
+  ],
+  "component": {
+    "lines": 12000,
+    "bytes": 684000,
+    "sha256": "cad4928e4474c133ae8bad1149149677c47f3bc3bddf19b25591dc8091c7774d",
+    "p50_ms": {
+      "per_line": 18.352,
+      "buffered_atomic": 5.997
+    },
+    "p50_write_calls": {
+      "per_line": 12000,
+      "buffered_atomic": 21
+    },
+    "samples": {
+      "per_line": [
+        {
+          "ms": 15.816,
+          "write_calls": 12000
+        },
+        {
+          "ms": 18.352,
+          "write_calls": 12000
+        },
+        {
+          "ms": 15.678,
+          "write_calls": 12000
+        },
+        {
+          "ms": 16.453,
+          "write_calls": 12000
+        },
+        {
+          "ms": 18.051,
+          "write_calls": 12000
+        },
+        {
+          "ms": 42.373,
+          "write_calls": 12000
+        },
+        {
+          "ms": 26.971,
+          "write_calls": 12000
+        },
+        {
+          "ms": 19.488,
+          "write_calls": 12000
+        },
+        {
+          "ms": 15.633,
+          "write_calls": 12000
+        },
+        {
+          "ms": 18.654,
+          "write_calls": 12000
+        },
+        {
+          "ms": 20.296,
+          "write_calls": 12000
+        }
+      ],
+      "buffered_atomic": [
+        {
+          "ms": 10.137,
+          "write_calls": 21
+        },
+        {
+          "ms": 4.407,
+          "write_calls": 21
+        },
+        {
+          "ms": 7.053,
+          "write_calls": 21
+        },
+        {
+          "ms": 4.667,
+          "write_calls": 21
+        },
+        {
+          "ms": 6.695,
+          "write_calls": 21
+        },
+        {
+          "ms": 4.757,
+          "write_calls": 21
+        },
+        {
+          "ms": 5.155,
+          "write_calls": 21
+        },
+        {
+          "ms": 5.997,
+          "write_calls": 21
+        },
+        {
+          "ms": 6.941,
+          "write_calls": 21
+        },
+        {
+          "ms": 5.328,
+          "write_calls": 21
+        },
+        {
+          "ms": 12.129,
+          "write_calls": 21
+        }
+      ]
+    }
+  }
+}

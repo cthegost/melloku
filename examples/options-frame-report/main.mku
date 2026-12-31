@@ -1,0 +1,49 @@
+import "model.mku";
+
+// Same immutable bucket layout. A stable slot replaces the linear search
+// of the previous grouped report; the iteration order is still first-seen.
+struct Clip { name:string; frames:int; slow:int; total:int; }
+
+fn add_frame(groups:map<Clip>,frame:Frame,threshold:int):int {
+  let slow=0;
+  if(frame.duration>threshold){slow=1;}
+  let i=map::index(groups,frame.name);
+  if(i>=0){
+    let clip=map::get_at(groups,i);
+    map::set_at(groups,i,Clip(clip.name,clip.frames+1,clip.slow+slow,clip.total+frame.duration));
+    return 0;
+  }
+  map::set(groups,frame.name,Clip(frame.name,1,slow,frame.duration));
+  return 0;
+}
+
+struct Selected { enabled:bool; }
+
+fn main():int {
+  let argc=io::arg_count();
+  let threshold=16;
+  if(argc>0){threshold=parse_int(io::arg(0));}
+  let names=map::new<Selected>();
+  let k=1;
+  while(k<argc){map::set(names,io::arg(k),Selected(true));k=k+1;}
+  let groups=map::new<Clip>();
+  let bad=0;
+  let skipped=0;
+  while(io::has_line()){
+    match(parse_row(read_line())){
+      Row.Valid(frame){if(map::len(names)==0||map::has(names,frame.name)){add_frame(groups,frame,threshold);}else{skipped=skipped+1;}}
+      Row.Invalid(){bad=bad+1;}
+    }
+  }
+  print("threshold_ms="+to_string(threshold));
+  let i=0;
+  let n=map::len(groups);
+  while(i<n){
+    let clip=map::get_at(groups,i);
+    print(clip.name+"\t"+to_string(clip.frames)+"\t"+to_string(clip.slow)+"\t"+to_string(clip.total));
+    i=i+1;
+  }
+  print("rejected="+to_string(bad));
+  print("skipped="+to_string(skipped));
+  return 0;
+}

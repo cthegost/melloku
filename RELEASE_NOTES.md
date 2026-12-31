@@ -1,3 +1,9 @@
+# dev.13: explicit CLI arguments and atomic output capability
+
+- Guest arguments only after --, validated bounded immutable snapshot, checked retrieval with exact string allocation; opt-in argument WASM imports.
+- Host-selected --output FILE sends the existing budgeted print stream to a bounded 32 KiB UTF-8 staging buffer, syncs file data and commits via exclusive hard link; no overwrite, no guest file-open, trap/cancel cleanup.
+- Verified filtered multi-module frame report and independent WASM runner. [Contract, limits, usage and measured I/O](docs/cli-capabilities.md). Native text/argument ABI not added.
+
 # dev.12: deterministic indexed record maps
 
 - String-key `map<Record>` with first-seen stable slots, bounded AVL lookup/insert and exact immutable nominal values. Caps on key length and distinct entries; cumulative logical entry charge. No deletion, map equality, mutable nested fields or native map exports.

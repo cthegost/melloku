@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import type { RunOptions } from './run-options';
 import { readFileSync, openSync, readSync, fstatSync, closeSync, constants } from 'node:fs';
 import { compileProject, VibeError } from './compiler';
 import { dirname, resolve } from 'node:path';
@@ -25,10 +26,10 @@ const usage = `Melloku (legacy name: VIBE)
 Usage: melloku <command> <file>
 
 Commands:
-  run <file> [--input data]    Check and run a Melloku program
+  run <file> [--input data] [--output file] [-- arguments]    Check and run a Melloku program
   check <file>  Check a Melloku program without running it
   check --json <file>  Write a versioned JSON check result to stdout (no execution)
-  wasm <file> [--input data]   Check and run a program using WebAssembly
+  wasm <file> [--input data] [--output file] [-- arguments]   Check and run a program using WebAssembly
   build-wasm <file> <directory>  Create a runnable WASM package
   build-native <file> <export> <directory>  Experimental macOS arm64/x64 or Linux x64 AOT
   help          Show this help
@@ -52,10 +53,15 @@ if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] 
   const file = args.length === 1 ? args[0] : args[1];
   const building = command === 'build-wasm';
   const nativeBuilding = command === 'build-native';
-  const fileInput=(command==='run'||command==='wasm')&&args.length===4&&args[2]==='--input'&&Boolean(args[3]);
-  if ((jsonCheck && (rawArgs.length!==3 || args.length!==2)) || (command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2 && !fileInput) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
+  const executing=command==='run'||command==='wasm';
+  let runOptions:RunOptions|undefined,runError:string|undefined;
+  if(executing){
+    try{const {parseRunOptions}=require('./run-options') as typeof import('./run-options');runOptions=parseRunOptions(args.slice(2));}
+    catch(e){runError=e instanceof Error?e.message:String(e);}
+  }
+  if ((jsonCheck && (rawArgs.length!==3 || args.length!==2)) || (command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : executing ? runOptions===undefined : args.length !== 1 && args.length !== 2) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
     if(jsonCheck)reportCheck({code:'MK_USAGE',severity:'error',message:'Usage: melloku check --json <file>',location:null});
-    else console.error(usage);
+    else {if(runError)console.error(runError);console.error(usage);}
     process.exitCode=2;
   } else {
     let source: string | undefined;
@@ -75,7 +81,7 @@ if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] 
       source=sources.get(entry);
       if(command!=='check'){
         const {execute}=require('./cli-execute') as typeof import('./cli-execute');
-        execute(command,program,args);
+        execute(command,program,args,runOptions);
       }
       else if(jsonCheck)reportCheck();
       else console.log(`OK: ${file}`);

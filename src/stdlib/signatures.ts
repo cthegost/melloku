@@ -20,6 +20,8 @@ export const standardSignatures: ReadonlyMap<string, readonly Signature[]> = new
   ['to_int', [{params:['f64'],result:'int'}]],
   ['sqrt', [{params:['f64'],result:'f64'}]],
   ['is_finite', [{params:['f64'],result:'bool'}]],
+  ['io::arg_count', [{params:[],result:'int'}]],
+  ['io::arg', [{params:['int'],result:'string'}]],
   ['io::has_line', [{params:[],result:'bool'}]],
   ['read_line', [{params:[],result:'string'}]],
   ['print', [{params:['int'],result:'int'}, {params:['bool'],result:'bool'}, {params:['string'],result:'string'}, {params:['f64'],result:'f64'}]],

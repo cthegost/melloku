@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createWasmRuntime = createWasmRuntime;
 exports.runWasm = runWasm;
+const guest_args_1 = require("../runtime/guest-args");
 const conversion_1 = require("../runtime/conversion");
 const enum_1 = require("../runtime/enum");
 const f64_array_1 = require("../runtime/f64-array");
@@ -21,7 +22,7 @@ function ordinaryLinearInput(input, capacity) {
         !Object.prototype.hasOwnProperty.call(input, 'length') && !Object.prototype.hasOwnProperty.call(input, 'buffer') &&
         input.length > 0 && input.length <= capacity;
 }
-function createWasmRuntime(artifact, write, readLine, options) {
+function createWasmRuntime(artifact, write, readLine, options, guestArgs) {
     const loc = (id) => { const found = artifact.locations[id]; if (!found)
         throw new Error(`Unknown WASM location ${id}`); return found; };
     const checked = (value, id) => { if (!Number.isSafeInteger(value))
@@ -32,6 +33,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
         throw new Error(`Unknown WASM f64_array ${id}`); return value; };
     const array = (id) => { const value = arrays[id]; if (!value)
         throw new Error(`Unknown WASM array ${id}`); return value; };
+    const argv = new guest_args_1.GuestArguments(guestArgs);
     const strings = [...artifact.strings], literalCount = strings.length;
     const records = [];
     const descriptors = artifact.records ?? [];
@@ -57,6 +59,8 @@ function createWasmRuntime(artifact, write, readLine, options) {
         concat: (a, b, id) => intern(budget.concat(text(a), text(b), loc(id))),
         string_eq: (a, b, _id) => Number(text(a) === text(b)),
         text_find_v1: (a, b, id) => { const l = loc(id); budget.check(l); const i = (0, strings_1.stringFind)(text(a), text(b)); budget.check(l); return i; },
+        arg_count_v1: (id) => argv.count(loc(id), budget),
+        arg_v1: (index, id) => intern(argv.get(index, loc(id), budget)),
         has_line_v1: (id) => Number(budget.inputAvailable(readLine, loc(id))),
         read_line: (id) => intern(budget.readText(readLine, loc(id))),
         int_array_new: (size, id) => { const value = new int_array_1.VibeIntArray(size, loc(id), budget); const handle = arrays.length; arrays.push(value); return handle; },
@@ -349,6 +353,6 @@ function createWasmRuntime(artifact, write, readLine, options) {
         },
     };
 }
-function runWasm(artifact, write, readLine, options) {
-    return createWasmRuntime(artifact, write, readLine, options).runMain();
+function runWasm(artifact, write, readLine, options, guestArgs) {
+    return createWasmRuntime(artifact, write, readLine, options, guestArgs).runMain();
 }

@@ -106,3 +106,7 @@ Use `while(io::has_line()){let line=read_line(); ...}` when the row count is unk
 ## Indexed record map (dev.12)
 
 `let clips=map::new<Clip>(); map::set(clips,"Intro",Clip(...));` creates a case-sensitive map of immutable records. `map::index(clips,"Intro")` returns the stable slot (or -1). After lookup, `map::get_at`/ `map::set_at` use the slot without another key search. `map::key_at` preserves first insertion order. `map::get` traps on missing keys; use `map::has` or `map::index` first. Both key/slot writes require the exact declared record type. See [resource contract and measured application](record-maps.md).
+
+## CLI argument and output capabilities (dev.13)
+
+`io::arg_count()` counts explicit guest arguments; `io::arg(i)` returns a checked string. Pass arguments after the first --: `melloku run tool.mku --input data.tsv --output report.tsv -- 20 "Intro"`. The optional host-selected output stages existing print output and commits a new file only after success, with the same output byte budget. It does not expose a path, filesystem or ambient environment to the guest. See [complete example and error contract](cli-capabilities.md).

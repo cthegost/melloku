@@ -1,13 +1,15 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.standardLibrary = standardLibrary;
+const guest_args_1 = require("../runtime/guest-args");
 const f64_array_1 = require("../runtime/f64-array");
 const int_array_1 = require("../runtime/int-array");
 const compiler_1 = require("../compiler");
 const limits_1 = require("../runtime/limits");
 const conversion_1 = require("../runtime/conversion");
 const strings_1 = require("../runtime/strings");
-function standardLibrary(write, readLine) {
+function standardLibrary(write, readLine, guestArgs) {
+    const argv = new guest_args_1.GuestArguments(guestArgs);
     return new Map([
         ['int_array_new', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1 || typeof args[0] !== 'number')
                 throw new compiler_1.VibeError(loc, 'int_array_new expects one int'); return new int_array_1.VibeIntArray(args[0], loc, budget); }],
@@ -47,6 +49,10 @@ function standardLibrary(write, readLine) {
                 throw new compiler_1.VibeError(loc, 'to_string expects one int, f64 or bool'); const value = String(args[0]); budget.string(value.length, loc); return value; }],
         ['print', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1)
                 throw new compiler_1.VibeError(loc, `Function 'print' expects 1 argument, got ${args.length}`); const value = args[0]; budget.writeLine(String(value), write, loc); return value; }],
+        ['io::arg_count', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length)
+                throw new compiler_1.VibeError(loc, 'io::arg_count expects no arguments'); return argv.count(loc, budget); }],
+        ['io::arg', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1 || typeof args[0] !== 'number')
+                throw new compiler_1.VibeError(loc, 'io::arg expects one int'); return argv.get(args[0], loc, budget); }],
         ['io::has_line', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length)
                 throw new compiler_1.VibeError(loc, 'io::has_line expects no arguments'); return budget.inputAvailable(readLine, loc); }],
         ['read_line', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 0)

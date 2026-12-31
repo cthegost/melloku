@@ -1,0 +1,4 @@
+threshold_ms=20
+🎥 тест	2	1	32
+rejected=3
+skipped=3

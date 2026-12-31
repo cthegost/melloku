@@ -8,7 +8,7 @@ export type ProvenLoop={
   iterationCost:number;exitCost:number;
 };
 const arith=new Set(['+','-','*','/']);
-const builtin=new Set(['print','read_line','io::has_line','text::find','is_int','parse_int','to_string','string_length','string_slice','int_array_new','int_array_length','int_array_get','int_array_set','f64_array_new','f64_array_length','f64_array_get','f64_array_set','to_f64','to_int','sqrt','is_finite']);
+const builtin=new Set(['print','read_line','io::has_line','io::arg_count','io::arg','text::find','is_int','parse_int','to_string','string_length','string_slice','int_array_new','int_array_length','int_array_get','int_array_set','f64_array_new','f64_array_length','f64_array_get','f64_array_set','to_f64','to_int','sqrt','is_finite']);
 function flat(nodes:Region[]):number[]|undefined {
  const out:number[]=[];
  for(const node of nodes){

@@ -1,5 +1,7 @@
 # Roadmap
 
+**Application gate (dev.13):** real parameterized frame reporting and explicit atomic text output now work in source CLI/portable WASM. Next: deterministic local project manifest, scoped module exports, project test discovery and reproducible dependency workflow. Native text/aggregate/argument ABI remains a separate compatibility gate. [Capability contracts and acceptance criteria](docs/cli-capabilities.md).
+
 **Application gate (dev.12):** bounded string-key maps enable indexed grouping. See [the matched report and next project-tooling contracts](docs/record-maps.md). Next focus: bounded host arguments, atomic user-supplied output, reproducible local project manifest/exports, project tests. Native string/aggregate ABI requires a separate compatibility gate.
 
 **Application gate (dev.11):** a typed growable collection and a real report with dynamic groups now pass on AST/IR/WASM; exercise ownership and allocation limits. Next: practical key/record lookup under the same budgets (linear grouping does not scale to arbitrary cardinality), checked host arguments/output and test/package workflows. Do not equate collection support with generic Rust-like types or native ABI completeness.
