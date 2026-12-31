@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runIR = runIR;
+const record_1 = require("../runtime/record");
 const limits_1 = require("../runtime/limits");
 const compiler_1 = require("../compiler");
 // This executor accepts trusted IR produced by lower(), not arbitrary bytecode.
@@ -117,6 +118,23 @@ function runIR(program, natives, options) {
                 case 'binary': {
                     const b = pop(), a = pop();
                     stack.push(binary(ins.operator, a, b, ins.loc, ins.operandType === 'f64'));
+                    break;
+                }
+                case 'record_new': {
+                    const values = [];
+                    for (let i = 0; i < ins.fieldTypes.length; i++)
+                        values.push(pop());
+                    values.reverse();
+                    if (!values.every((v) => typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string'))
+                        throw new compiler_1.VibeError(ins.loc, 'Invalid record constructor arguments');
+                    stack.push(new record_1.VibeRecord(ins.name, values, ins.loc, budget));
+                    break;
+                }
+                case 'record_get': {
+                    const value = pop();
+                    if (!(value instanceof record_1.VibeRecord))
+                        throw new compiler_1.VibeError(ins.loc, 'Invalid record access');
+                    stack.push(value.get(ins.name, ins.index, ins.loc));
                     break;
                 }
                 case 'call': {

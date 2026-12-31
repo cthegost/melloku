@@ -67,6 +67,8 @@ function emitNativeC(program, entryName, options = {}) {
     const start = byName.get(entryName);
     if (!start)
         throw new Error('AOT requires an exported int function with int arguments: ' + entryName);
+    if ([start.f.result, ...start.f.params].some(t => t.startsWith('record:')))
+        unsupported(start.f.loc, 'records are not supported by native AOT yet; use WASM');
     if ([start.f.result, ...start.f.params].includes('f64'))
         unsupported(start.f.loc, 'the native public entry still requires int arguments and result; f64 is supported internally');
     if (start.f.result !== 'int' || start.f.params.some(t => t !== 'int'))
@@ -86,12 +88,16 @@ function emitNativeC(program, entryName, options = {}) {
         requireCondition(f.params.length <= f.locals.length && f.steps.length <= f.code.length, 'Invalid checked IR locals or metering');
         if (f.locals.length > MAX_FRAME_VALUES)
             limit(f.loc, 'too many locals');
+        if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('record:')))
+            unsupported(f.loc, 'records are not supported by native AOT yet; use WASM');
         if ([...f.params, ...f.locals, f.result].includes('f64'))
             hasFloat = true;
         if (![...f.params, ...f.locals, f.result].every(t => primitive.has(t)))
             unsupported(f.loc, 'string types are outside the numeric/bool/int_array subset');
         // Reject unsupported operations in the selected functions, including dead branches.
         for (const ins of f.code) {
+            if (ins.op === 'record_new' || ins.op === 'record_get')
+                unsupported(ins.loc, 'records are not supported by native AOT yet; use WASM');
             if (ins.op === 'const' && ins.type === 'f64' || (ins.op === 'binary' || ins.op === 'unary') && (ins.operandType === 'f64' || ins.resultType === 'f64') || ins.op === 'call' && (ins.argumentTypes.includes('f64') || ins.resultType === 'f64'))
                 hasFloat = true;
             if (ins.op === 'const' && !primitive.has(ins.type))
@@ -99,6 +105,8 @@ function emitNativeC(program, entryName, options = {}) {
             if ((ins.op === 'binary' || ins.op === 'unary') && (!primitive.has(ins.operandType) || !primitive.has(ins.resultType) || ins.operandType === 'int_array'))
                 unsupported(ins.loc, 'operator on ' + ins.operandType);
             if (ins.op === 'call') {
+                if ([...ins.argumentTypes, ins.resultType].some(t => t.startsWith('record:')))
+                    unsupported(ins.loc, 'records are not supported by native AOT yet; use WASM');
                 if (![...ins.argumentTypes, ins.resultType].every(t => primitive.has(t)))
                     unsupported(ins.loc, 'string I/O or string operation');
                 if (builtinNames.has(ins.name)) {

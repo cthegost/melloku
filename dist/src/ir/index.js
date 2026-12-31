@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.lower = lower;
+const compiler_1 = require("../compiler");
 const check_1 = require("../compiler/check");
 const signatures_1 = require("../stdlib/signatures");
 class Scope {
@@ -16,6 +17,7 @@ class Scope {
 }
 function lower(program) {
     const types = (0, check_1.check)(program, signatures_1.standardSignatures, program.functions[0]?.loc ?? { file: '<input>', line: 1, column: 1 });
+    const records = new Map((program.records ?? []).map(d => [d.name, d]));
     const typeOf = (expr) => { const type = types.get(expr); if (!type)
         throw new Error('IR lowering: missing expression type'); return type; };
     function lowerFunction(fn) {
@@ -36,10 +38,19 @@ function lower(program) {
                 case 'var':
                     code.push({ op: 'load', slot: scope.get(e.name), loc: e.loc });
                     break;
+                case 'field': {
+                    expression(e.target, scope);
+                    const name = (0, compiler_1.displayType)(typeOf(e.target)), decl = records.get(name);
+                    code.push({ op: 'record_get', name, index: decl.fields.findIndex(f => f.name === e.name), resultType: typeOf(e), loc: e.loc });
+                    break;
+                }
                 case 'call':
                     for (const arg of e.args)
                         expression(arg, scope);
-                    code.push({ op: 'call', name: e.name, argumentTypes: e.args.map(typeOf), resultType: typeOf(e), loc: e.loc });
+                    if (records.has(e.name))
+                        code.push({ op: 'record_new', name: e.name, fieldTypes: e.args.map(typeOf), loc: e.loc });
+                    else
+                        code.push({ op: 'call', name: e.name, argumentTypes: e.args.map(typeOf), resultType: typeOf(e), loc: e.loc });
                     break;
                 case 'unary':
                     expression(e.value, scope);
@@ -113,5 +124,5 @@ function lower(program) {
         block(fn.body, root);
         return { name: fn.name, params: fn.params.map(p => p.type), result: fn.result, locals, code, steps, loc: fn.loc };
     }
-    return { functions: program.functions.map(lowerFunction), meteringVersion: 1 };
+    return { functions: program.functions.map(lowerFunction), meteringVersion: 1, ...(program.records?.length ? { records: program.records } : {}) };
 }

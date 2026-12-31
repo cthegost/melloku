@@ -1,4 +1,4 @@
-import { Expr, Fn, Location, Program, Stmt, VibeType } from '../compiler';
+import { Expr, Fn, Location, Program, Stmt, VibeType, RecordDecl, displayType } from '../compiler';
 import { check } from '../compiler/check';
 import { standardSignatures } from '../stdlib/signatures';
 
@@ -8,11 +8,13 @@ export type Instruction = Base & (
   | { op:'load' | 'store'; slot:number }
   | { op:'unary' | 'binary'; operator:string; operandType:VibeType; resultType:VibeType }
   | { op:'call'; name:string; argumentTypes:VibeType[]; resultType:VibeType }
+  | { op:'record_new'; name:string; fieldTypes:VibeType[] }
+  | { op:'record_get'; name:string; index:number; resultType:VibeType }
   | { op:'label' | 'jump' | 'jump_if_false' | 'jump_if_true'; label:number }
   | { op:'pop' | 'return' }
 );
 export type IRFunction = { name:string; params:VibeType[]; result:VibeType; locals:VibeType[]; code:Instruction[]; steps:(Location | undefined)[]; loc:Location };
-export type IRProgram = { functions:IRFunction[]; meteringVersion:1 };
+export type IRProgram = { functions:IRFunction[]; meteringVersion:1; records?:RecordDecl[] };
 class Scope {
   private slots=new Map<string,number>();
   constructor(private parent?:Scope) {}
@@ -21,6 +23,7 @@ class Scope {
 }
 export function lower(program:Program):IRProgram {
   const types=check(program,standardSignatures,program.functions[0]?.loc ?? {file:'<input>',line:1,column:1});
+  const records=new Map((program.records??[]).map(d=>[d.name,d]));
   const typeOf=(expr:Expr):VibeType => { const type=types.get(expr); if (!type) throw new Error('IR lowering: missing expression type'); return type; };
   function lowerFunction(fn:Fn):IRFunction {
     const code:Instruction[]=[], steps:(Location|undefined)[]=[]; const locals:VibeType[]=[]; let nextLabel=0;
@@ -31,7 +34,14 @@ export function lower(program:Program):IRProgram {
       switch(e.kind) {
         case 'literal': code.push({op:'const',value:e.value,type:typeOf(e),loc:e.loc}); break;
         case 'var': code.push({op:'load',slot:scope.get(e.name),loc:e.loc}); break;
-        case 'call': for (const arg of e.args) expression(arg,scope); code.push({op:'call',name:e.name,argumentTypes:e.args.map(typeOf),resultType:typeOf(e),loc:e.loc}); break;
+        case 'field': {
+          expression(e.target,scope);const name=displayType(typeOf(e.target)),decl=records.get(name)!;
+          code.push({op:'record_get',name,index:decl.fields.findIndex(f=>f.name===e.name),resultType:typeOf(e),loc:e.loc});break;
+        }
+        case 'call':
+          for (const arg of e.args) expression(arg,scope);
+          if(records.has(e.name))code.push({op:'record_new',name:e.name,fieldTypes:e.args.map(typeOf),loc:e.loc});
+          else code.push({op:'call',name:e.name,argumentTypes:e.args.map(typeOf),resultType:typeOf(e),loc:e.loc});break;
         case 'unary': expression(e.value,scope); code.push({op:'unary',operator:e.op,operandType:typeOf(e.value),resultType:typeOf(e),loc:e.loc}); break;
         case 'binary': {
           if (e.op === '&&' || e.op === '||') {
@@ -60,5 +70,5 @@ export function lower(program:Program):IRProgram {
     }
     block(fn.body,root); return {name:fn.name,params:fn.params.map(p=>p.type),result:fn.result,locals,code,steps,loc:fn.loc};
   }
-  return {functions:program.functions.map(lowerFunction),meteringVersion:1};
+  return {functions:program.functions.map(lowerFunction),meteringVersion:1,...(program.records?.length?{records:program.records}:{})};
 }

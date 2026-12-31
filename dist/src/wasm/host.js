@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.createWasmRuntime = createWasmRuntime;
 exports.runWasm = runWasm;
 const conversion_1 = require("../runtime/conversion");
+const record_1 = require("../runtime/record");
 const int_array_1 = require("../runtime/int-array");
 const strings_1 = require("../runtime/strings");
 const limits_1 = require("../runtime/limits");
@@ -16,6 +17,8 @@ function createWasmRuntime(artifact, write, readLine, options) {
     const array = (id) => { const value = arrays[id]; if (!value)
         throw new Error(`Unknown WASM array ${id}`); return value; };
     const strings = [...artifact.strings], literalCount = strings.length;
+    const records = [];
+    const descriptors = artifact.records ?? [];
     let depth = 1, active = false;
     // Imports run only during a call to a trusted VIBE-compiled export (no start section).
     let budget;
@@ -55,6 +58,26 @@ function createWasmRuntime(artifact, write, readLine, options) {
         f64_sqrt: (a, id) => { budget.check(loc(id)); const v = Math.sqrt(a); budget.check(loc(id)); return v; },
         f64_is_finite: (a, id) => { budget.check(loc(id)); const v = Number(Number.isFinite(a)); budget.check(loc(id)); return v; },
     };
+    if (descriptors.length) {
+        vibe.record_get = (handle, recordId, index, id) => {
+            const descriptor = descriptors[recordId], value = records[handle];
+            if (!descriptor || !value)
+                throw new diagnostics_1.VibeError(loc(id), 'Invalid record access');
+            return value.get(descriptor.name, index, loc(id));
+        };
+        for (const count of new Set(descriptors.map(d => d.fields.length))) {
+            if (count < 1 || count > 32)
+                throw new Error('Invalid compiled record descriptor');
+            vibe['record_new_' + count] = (...args) => {
+                const id = args.pop(), recordId = args.pop(), descriptor = descriptors[recordId];
+                if (!descriptor || descriptor.fields.length !== count || args.length !== count)
+                    throw new diagnostics_1.VibeError(loc(id), 'Invalid record constructor arguments');
+                const value = new record_1.VibeRecord(descriptor.name, args, loc(id), budget), handle = records.length;
+                records.push(value);
+                return handle;
+            };
+        }
+    }
     const module = new WebAssembly.Module(artifact.bytes);
     // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.
     if (!WebAssembly.Module.imports(module).some(i => i.kind === 'function' && i.module === 'vibe' && i.name === 'step_v1'))
@@ -80,6 +103,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
         }
         finally {
             arrays.length = 0;
+            records.length = 0;
             strings.length = literalCount;
             depth = 1;
             active = false;

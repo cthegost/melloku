@@ -1,0 +1,38 @@
+// Rectangles with fractional coordinates, positive finite extents. Immutable
+// nominal record type: pass a rectangle instead of four unrelated numbers.
+struct Rect {
+  x: f64;
+  y: f64;
+  width: f64;
+  height: f64;
+}
+
+fn overlap(a:Rect,b:Rect):f64 {
+  let left=a.x;
+  if (b.x>left) { left=b.x; }
+  let top=a.y;
+  if (b.y>top) { top=b.y; }
+  let right=a.x+a.width;
+  if (b.x+b.width<right) { right=b.x+b.width; }
+  let bottom=a.y+a.height;
+  if (b.y+b.height<bottom) { bottom=b.y+b.height; }
+  if (right<=left || bottom<=top) { return 0.0; }
+  return (right-left)*(bottom-top)/(a.width*a.height);
+}
+
+fn rectangle(x:f64,y:f64,w:f64,h:f64):Rect {
+  return Rect(x,y,w,h);
+}
+
+fn classify(ax:f64,ay:f64,aw:f64,ah:f64,bx:f64,by:f64,bw:f64,bh:f64):f64 {
+  return overlap(Rect(ax,ay,aw,ah),Rect(bx,by,bw,bh));
+}
+
+fn main():int {
+  let a=Rect(0.25,0.5,3.5,2.0);
+  let b=Rect(0.5,1.0,2.25,1.0);
+  let old=a;
+  a=Rect(3.0,3.0,1.0,1.0);
+  print(overlap(old,b));
+  return 0;
+}

@@ -1,3 +1,4 @@
+import { VibeRecord } from '../runtime/record';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
 import { Location, VibeError } from '../compiler';
 import { IRFunction, IRProgram } from '../ir';
@@ -52,6 +53,15 @@ export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFuncti
         case 'pop': pop(); break;
         case 'unary': { const v=pop(); stack.push(ins.operator==='!' ? !boolean(v,ins.loc) : ins.operandType==='f64' ? -integer(v,ins.loc) : checked(-integer(v,ins.loc),ins.loc)); break; }
         case 'binary': { const b=pop(), a=pop(); stack.push(binary(ins.operator,a,b,ins.loc,ins.operandType==='f64')); break; }
+        case 'record_new': {
+          const values:Value[]=[];for(let i=0;i<ins.fieldTypes.length;i++)values.push(pop());values.reverse();
+          if(!values.every((v):v is number|boolean|string=>typeof v==='number'||typeof v==='boolean'||typeof v==='string'))throw new VibeError(ins.loc,'Invalid record constructor arguments');
+          stack.push(new VibeRecord(ins.name,values,ins.loc,budget));break;
+        }
+        case 'record_get': {
+          const value=pop();if(!(value instanceof VibeRecord))throw new VibeError(ins.loc,'Invalid record access');
+          stack.push(value.get(ins.name,ins.index,ins.loc));break;
+        }
         case 'call': { const params:Value[]=[]; for (let i=0;i<ins.argumentTypes.length;i++) params.push(pop()); params.reverse(); stack.push(call(ins.name,params,ins.loc)); break; }
         case 'jump': pc=target(ins.label); break;
         case 'jump_if_false': if (!boolean(pop(),ins.loc)) pc=target(ins.label); break;

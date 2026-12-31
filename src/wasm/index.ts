@@ -2,7 +2,7 @@ import { Location, VibeError } from '../compiler';
 import { IRProgram, Instruction, IRFunction } from '../ir';
 import { readMellokuEnvironment } from '../runtime/limits';
 
-export type WasmArtifact = { bytes:Uint8Array; locations:Location[]; strings:string[]; functions?: {name:string; params:string[]; result:string}[] };
+export type WasmArtifact = { bytes:Uint8Array; locations:Location[]; strings:string[]; functions?: {name:string; params:string[]; result:string}[]; records?:{name:string; fields:string[]}[] };
 const originalImports=['add','sub','mul','div','rem','neg','print','print_bool','print_string','concat','string_eq','read_line','enter','exit','parse_int','to_string_int','to_string_bool','is_int','string_length','string_slice','int_array_new','int_array_length','int_array_get','int_array_set','step_v1'] as const;
 function u32(n:number):number[] { const out:number[]=[]; do { let b=n%128; n=Math.floor(n/128); if (n) b|=128; out.push(b); } while(n); return out; }
 function signedPositive(n:number):number[] { const bytes=u32(n); if ((bytes[bytes.length-1]! & 0x40)!==0) { bytes[bytes.length-1]! |= 0x80; bytes.push(0); } return bytes; }
@@ -32,7 +32,10 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
   // Preserve the original import layout for programs that do not need new float imports.
   const usesFloat=program.functions.some(fn=>[...fn.params,...fn.locals,fn.result].includes('f64') ||
     fn.code.some(i=>i.op==='const' && i.type==='f64' || (i.op==='binary'||i.op==='unary') && i.operandType==='f64' || i.op==='call' && (i.resultType==='f64'||i.argumentTypes.includes('f64'))));
-  const imports:readonly string[]=usesFloat?[...originalImports,'f64_rem','f64_to_int','f64_from_int','f64_sqrt','f64_is_finite']:originalImports;
+  const records=program.records??[],recordIds=new Map(records.map((d,i)=>[d.name,i]));
+  const counts=[...new Set(program.functions.flatMap(fn=>fn.code.filter((i):i is Extract<Instruction,{op:'record_new'}>=>i.op==='record_new').map(i=>i.fieldTypes.length)))].sort((a,b)=>a-b);
+  const numberImports=usesFloat?[...originalImports,'f64_rem','f64_to_int','f64_from_int','f64_sqrt','f64_is_finite']:originalImports;
+  const imports:readonly string[]=records.length?[...numberImports,'record_get',...counts.map(n=>'record_new_'+n)]:numberImports;
   const locations:Location[]=[]; const strings:string[]=[];
   const functionIndices=new Map(program.functions.map((fn,i)=>[fn.name,imports.length+i]));
   function locId(loc:Location):number { const id=locations.length; locations.push(loc); return id; }
@@ -47,6 +50,8 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
   for(const ins of main.code) {
     if(ins.op==='unary' && !['-','!'].includes(ins.operator)) unsupported(ins);
     if(ins.op==='binary' && (!['+','-','*','/','%','==','!=','<','<=','>','>='].includes(ins.operator) || (ins.operandType==='string' && !['+','==','!='].includes(ins.operator)))) unsupported(ins);
+    if(ins.op==='record_new' && (!recordIds.has(ins.name)||ins.fieldTypes.length<1||ins.fieldTypes.length>32))unsupported(ins);
+    if(ins.op==='record_get' && (!recordIds.has(ins.name)||ins.index<0||ins.index>=records[recordIds.get(ins.name)!]!.fields.length))unsupported(ins);
     if(ins.op==='call' && ins.name!=='print' && ins.name!=='read_line' && ins.name!=='is_int' && ins.name!=='parse_int' && ins.name!=='to_string' && ins.name!=='string_length' && ins.name!=='string_slice' && ins.name!=='int_array_new' && ins.name!=='int_array_length' && ins.name!=='int_array_get' && ins.name!=='int_array_set' && !['to_f64','to_int','sqrt','is_finite'].includes(ins.name) && !functionIndices.has(ins.name)) unsupported(ins);
   }
   const heights=new Map<number,number>(); const pending:[number,number][]=[[0,0]]; let maxStack=0;
@@ -59,6 +64,7 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
     if(ins.op==='const' || ins.op==='load') delta=1;
     else if(ins.op==='store' || ins.op==='pop' || ins.op==='return' || ins.op==='jump_if_true' || ins.op==='jump_if_false' || ins.op==='binary') delta=-1;
     else if(ins.op==='call') delta=1-ins.argumentTypes.length;
+    else if(ins.op==='record_new')delta=1-ins.fieldTypes.length;
     const next=h+delta; if(next<0) throw new Error('IR stack underflow'); maxStack=Math.max(maxStack,h,next);
     if(ins.op==='return') continue;
     if(ins.op==='jump') pending.push([target(ins.label),next]);
@@ -109,6 +115,15 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
         else { const comparison:Record<string,number>={'==':0x61,'!=':0x62,'<':0x63,'>':0x64,'<=':0x65,'>=':0x66}; code.push(comparison[ins.operator]!,0xb8); }
         code.push(...set(top(-2))); break;
       }
+      case 'record_new': {
+        const count=ins.fieldTypes.length,base=top(-count),id=recordIds.get(ins.name)!;
+        for(let n=0;n<count;n++)code.push(...get(base+n));
+        code.push(0x41,...signedPositive(id),...position(ins.loc),0x10,...u32(imports.indexOf('record_new_'+count)),...set(base));break;
+      }
+      case 'record_get': {
+        code.push(...get(top(-1)),0x41,...signedPositive(recordIds.get(ins.name)!),0x41,...signedPositive(ins.index),
+          ...position(ins.loc),0x10,...u32(imports.indexOf('record_get')),...set(top(-1)));break;
+      }
       case 'call': {
         const count=ins.argumentTypes.length, base=top(-count);
         if(ins.name==='print') code.push(...get(base),...position(ins.loc),0x10,...u32(ins.argumentTypes[0]==='bool'?7:ins.argumentTypes[0]==='string'?8:6));
@@ -141,14 +156,19 @@ export function buildWasm(program:IRProgram,options:WasmBuildOptions={}):WasmArt
   return [...localDecl,...code];
   }
   const signatureTypes:number[][]=[type([F64,F64,I32],[F64]),type([F64,I32],[F64]),type([I32],[F64]),type([I32],[]),type([],[]),type([F64,F64,F64,I32],[F64])];
+  const recordTypes:number[]=[];
+  if(records.length){
+    recordTypes.push(signatureTypes.length);signatureTypes.push(type([F64,I32,I32,I32],[F64]));
+    for(const n of counts){recordTypes.push(signatureTypes.length);signatureTypes.push(type([...Array(n).fill(F64),I32,I32],[F64]));}
+  }
   const functionTypes=program.functions.map(fn=>{ const idx=signatureTypes.length; signatureTypes.push(type(fn.params.map(()=>F64),[F64])); return idx; });
   const types=section(1,vec(signatureTypes));
-  const importTypes=[0,0,0,0,0,1,1,1,1,0,0,2,3,4,1,1,1,1,1,5,1,1,0,5,3,...(usesFloat?[0,1,1,1,1]:[])];
+  const importTypes=[0,0,0,0,0,1,1,1,1,0,0,2,3,4,1,1,1,1,1,5,1,1,0,5,3,...(usesFloat?[0,1,1,1,1]:[]),...recordTypes];
   const imported=section(2,vec(imports.map((n,i)=>[...name('vibe'),...name(n),0x00,...u32(importTypes[i]!)])));
   const funcs=section(3,vec(functionTypes.map(idx=>u32(idx))));
   const exports=section(7,vec([[...name('main'),0x00,...u32(functionIndices.get('main')!)],...program.functions.map(fn=>[...name(`vibe_${fn.name}`),0x00,...u32(functionIndices.get(fn.name)!)])]));
   const bodies=section(10,vec(program.functions.map(fn=>{const body=emitFunction(fn); return [...u32(body.length),...body];})));
-  return {bytes:Uint8Array.from([0,97,115,109,1,0,0,0,...types,...imported,...funcs,...exports,...bodies]),locations,strings,functions:program.functions.map(fn=>({name:fn.name,params:fn.params,result:fn.result}))};
+  return {bytes:Uint8Array.from([0,97,115,109,1,0,0,0,...types,...imported,...funcs,...exports,...bodies]),locations,strings,functions:program.functions.map(fn=>({name:fn.name,params:fn.params,result:fn.result})),...(records.length?{records:records.map(d=>({name:d.name,fields:d.fields.map(f=>f.type)}))}:{})};
 }
 
 export { createWasmRuntime, runWasm } from './host';

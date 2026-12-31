@@ -2,6 +2,8 @@
 
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
 
+**Dev.3:** nominal flat immutable structs, field access and typed constructors in AST/IR/WASM. Try `node dist/src/cli.js wasm examples/record-roi.mku`. Native rejects record graphs explicitly.
+
 **Dev.1 type increment:** added distinct IEEE binary64 f64, explicit int conversions and typed numeric WASM host calls. Dev.2 additionally supports internal native f64 arithmetic with typed stack slots; public native ABI remains int and float formatting is rejected. Try `node dist/src/cli.js wasm examples/roi-overlap.mku`.
 
 This is a source-available development candidate based on the published MIT-licensed v0.2.0. Not a stable release, general-purpose sandbox, or a published npm package. [Release downloads](https://github.com/cthegost/melloku/releases/tag/v0.2.0) [Russian quick start](README.ru.md) · [Language reference](docs/LANGUAGE.md) · [Detailed specification (Russian)](SPEC.md)
@@ -50,13 +52,13 @@ node demo-wasm/run.cjs
 
 ## What's included
 
-- Static type checking for integers, binary64 floats, booleans, strings and fixed-length integer arrays.
+- Static type checking for integers, binary64 floats, booleans, strings, fixed-length integer arrays, and flat immutable nominal records (AST/IR/WASM).
 - Functions, recursion, local variables, if/else, while, exact-path imports, input/output and Unicode scalar string functions.
 - Arithmetic checks in the exactly representable signed range ±(2^53−1); errors for overflow and division by zero.
 - AST interpreter (default), typed IR (experimental API), WebAssembly with a checked JavaScript host, and optional C17 AOT packages for a restricted computation subset.
 - Execution budgets: source step fuel, logical allocations, output bytes, call depth, deadline and cancellation; these are language/runtime controls, **not an OS sandbox**.
 
-The language does not yet have user-defined structures, general collections, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
+The language supports flat nominal immutable structs in AST/IR/WASM (dev.3), but does not yet have nested/native structs, general collections, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
 
 ## Experimental native AOT
 

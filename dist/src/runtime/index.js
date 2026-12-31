@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.run = run;
+const record_1 = require("./record");
 const limits_1 = require("./limits");
 const compiler_1 = require("../compiler");
 const check_1 = require("../compiler/check");
@@ -26,7 +27,7 @@ class Scope {
 function run(program, natives, options) {
     const types = (0, check_1.knownExpressionTypes)(program) ?? (0, check_1.check)(program, signatures_1.standardSignatures, program.functions[0]?.loc ?? { file: '<input>', line: 1, column: 1 });
     const budget = new limits_1.ExecutionBudget(options);
-    const funcs = new Map();
+    const funcs = new Map(), records = new Map((program.records ?? []).map(d => [d.name, d]));
     for (const fn of program.functions) {
         if (funcs.has(fn.name) || natives.has(fn.name))
             throw new compiler_1.VibeError(fn.loc, `Duplicate function '${fn.name}'`);
@@ -40,18 +41,30 @@ function run(program, natives, options) {
     }
     const fallback = { file: '<input>', line: 1, column: 1 };
     let depth = 0;
-    function call(name, args, loc) { const native = natives.get(name); if (native) {
-        budget.check(loc);
-        const v = native(args, loc, budget);
-        budget.check(loc);
-        return v;
-    } if (depth >= limits_1.MAX_CALL_DEPTH)
-        throw new compiler_1.VibeError(loc, 'Call depth limit exceeded'); depth++; try {
-        return invoke(name, args, loc);
+    function call(name, args, loc) {
+        const decl = records.get(name);
+        if (decl) {
+            if (args.length !== decl.fields.length || !args.every((v) => typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string'))
+                throw new compiler_1.VibeError(loc, 'Invalid record constructor arguments');
+            return new record_1.VibeRecord(name, args, loc, budget);
+        }
+        const native = natives.get(name);
+        if (native) {
+            budget.check(loc);
+            const v = native(args, loc, budget);
+            budget.check(loc);
+            return v;
+        }
+        if (depth >= limits_1.MAX_CALL_DEPTH)
+            throw new compiler_1.VibeError(loc, 'Call depth limit exceeded');
+        depth++;
+        try {
+            return invoke(name, args, loc);
+        }
+        finally {
+            depth--;
+        }
     }
-    finally {
-        depth--;
-    } }
     function invoke(name, args, loc) { const fn = funcs.get(name); if (!fn)
         throw new compiler_1.VibeError(loc, `Unknown function '${name}'`); if (fn.params.length !== args.length)
         throw new compiler_1.VibeError(loc, `Function '${name}' expects ${fn.params.length} arguments, got ${args.length}`); const scope = new Scope(); fn.params.forEach((p, i) => scope.define(p.name, args[i], p.loc)); const result = block(fn.body, scope); if (!result)
@@ -66,6 +79,12 @@ function run(program, natives, options) {
         switch (e.kind) {
             case 'literal': return e.value;
             case 'var': return s.get(e.name, e.loc);
+            case 'field': {
+                const value = evalExpr(e.target, s), type = types.get(e.target), decl = type && records.get((0, compiler_1.displayType)(type));
+                if (!(value instanceof record_1.VibeRecord) || !decl)
+                    throw new compiler_1.VibeError(e.loc, 'Invalid record access');
+                return value.get(decl.name, decl.fields.findIndex(f => f.name === e.name), e.loc);
+            }
             case 'call': return call(e.name, e.args.map(a => evalExpr(a, s)), e.loc);
             case 'unary': {
                 const v = evalExpr(e.value, s);

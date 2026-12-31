@@ -16,9 +16,7 @@ The asset-free Crystal Runner example is optional; tower-defense rules are inclu
 1. **f64 (dev.1 + dev.2)**: AST/IR/WASM, numeric host and typed native C17 internal slots under the existing int entry. Next: versioned numeric native ABI without replacing
    the existing run/bench runner. Disable FP contraction/fast math and reject
    unsupported formatting rather than making it differ silently.
-2. **Value structs / tagged enums**: nominal types, field checking and initialization,
-   by-value immutable semantics first; explicit layout at the ABI. No aliasing
-   guesses. Exhaustive match and a small Option/Result before exceptions.
+2. **Value structs (dev.3)**: flat nominal immutable fields and constructors in AST/IR/WASM. Next: nested records, explicit native layout and versioned ABI, then tagged enums with exhaustive match and small Option/Result before exceptions. No aliasing guesses.
 3. **Typed collections**: f64 array first, predictable bounds/allocation;
    borrowed views and bulk host transfer with a versioned ABI. Only then generic
    vectors/maps, ownership rules and efficient native storage. Keep step limits.

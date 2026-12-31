@@ -1,3 +1,9 @@
+# dev.3: Nominal immutable records
+
+- Flat struct declarations, typed positional constructors, field access and value semantics in AST/IR/WASM.
+- Explicit logical allocation charge, invocation-local handles, immutable aliasing, existing integer/numeric host ABI.
+- Native selected record graph explicitly unsupported; native numeric dev.2 unchanged.
+
 # dev.2: Native internal f64 (experimental)
 
 - Typed stack/local layout in native graphs containing floats; exact literals, strict floating operations and explicit checked conversions.

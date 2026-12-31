@@ -1,6 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.VibeError = void 0;
+exports.recordType = exports.VibeError = void 0;
+exports.isRecordType = isRecordType;
+exports.displayType = displayType;
 exports.parseModule = parseModule;
 exports.compile = compile;
 exports.compileProject = compileProject;
@@ -9,6 +11,10 @@ const signatures_1 = require("../stdlib/signatures");
 const diagnostics_1 = require("./diagnostics");
 var diagnostics_2 = require("./diagnostics");
 Object.defineProperty(exports, "VibeError", { enumerable: true, get: function () { return diagnostics_2.VibeError; } });
+const recordType = (name) => `record:${name}`;
+exports.recordType = recordType;
+function isRecordType(type) { return type.startsWith('record:'); }
+function displayType(type) { return isRecordType(type) ? type.slice(7) : type; }
 const keywords = new Set(['import', 'fn', 'let', 'return', 'if', 'else', 'while', 'true', 'false', 'int', 'bool', 'string', 'int_array']);
 function lex(source, file) {
     const tokens = [];
@@ -101,7 +107,7 @@ function lex(source, file) {
             tokens.push({ text: pair, loc, kind: 'symbol' });
             continue;
         }
-        if ('(){};,:=+-*/%!<>'.includes(c)) {
+        if ('(){};,:.=+-*/%!<>'.includes(c)) {
             advance();
             tokens.push({ text: c, loc, kind: 'symbol' });
             continue;
@@ -125,34 +131,61 @@ class Parser {
         throw new diagnostics_1.VibeError(t.loc, `Expected '${text}', got '${t.text}'`); return t; }
     id() { const t = this.peek(); if (t.kind !== 'id' || keywords.has(t.text))
         throw new diagnostics_1.VibeError(t.loc, `Expected identifier, got '${t.text}'`); return this.take(); }
-    parse() { const imports = []; while (this.match('import')) {
-        const token = this.peek();
-        if (token.kind !== 'string')
-            throw new diagnostics_1.VibeError(token.loc, 'Expected import path string');
-        this.take();
-        if (!token.text || token.text.includes('\0'))
-            throw new diagnostics_1.VibeError(token.loc, 'Invalid import path');
-        this.expect(';');
-        imports.push({ path: token.text, loc: token.loc });
-    } const functions = []; while (this.peek().kind !== 'eof') {
-        const loc = this.expect('fn').loc;
-        const name = this.id().text;
-        this.expect('(');
-        const params = [];
-        if ((this.peek().kind === 'string' || this.peek().text !== ')')) {
-            do {
-                const param = this.id();
-                this.expect(':');
-                params.push({ name: param.text, type: this.type(), loc: param.loc });
-            } while (this.match(','));
+    parse() {
+        const imports = [];
+        while (this.match('import')) {
+            const token = this.peek();
+            if (token.kind !== 'string')
+                throw new diagnostics_1.VibeError(token.loc, 'Expected import path string');
+            this.take();
+            if (!token.text || token.text.includes('\0'))
+                throw new diagnostics_1.VibeError(token.loc, 'Invalid import path');
+            this.expect(';');
+            imports.push({ path: token.text, loc: token.loc });
         }
-        this.expect(')');
-        this.expect(':');
-        const result = this.type();
-        functions.push({ name, params, result, body: this.block(), loc });
-    } return { imports, functions }; }
-    type() { const t = this.peek(); if (t.text !== 'int' && t.text !== 'f64' && t.text !== 'bool' && t.text !== 'string' && t.text !== 'int_array')
-        throw new diagnostics_1.VibeError(t.loc, `Expected type, got '${t.text}'`); this.take(); return t.text; }
+        const functions = [], records = [];
+        while (this.peek().kind !== 'eof') {
+            if (this.peek().kind === 'id' && this.peek().text === 'struct') {
+                const loc = this.take().loc, name = this.id().text;
+                this.expect('{');
+                const fields = [];
+                while (!this.match('}')) {
+                    const field = this.id();
+                    this.expect(':');
+                    const type = this.type();
+                    this.expect(';');
+                    fields.push({ name: field.text, type, loc: field.loc });
+                }
+                records.push({ name, fields, loc });
+                continue;
+            }
+            const loc = this.expect('fn').loc;
+            const name = this.id().text;
+            this.expect('(');
+            const params = [];
+            if ((this.peek().kind === 'string' || this.peek().text !== ')')) {
+                do {
+                    const param = this.id();
+                    this.expect(':');
+                    params.push({ name: param.text, type: this.type(), loc: param.loc });
+                } while (this.match(','));
+            }
+            this.expect(')');
+            this.expect(':');
+            const result = this.type();
+            functions.push({ name, params, result, body: this.block(), loc });
+        }
+        return { imports, functions, ...(records.length ? { records } : {}) };
+    }
+    type() {
+        const t = this.peek();
+        if (t.kind !== 'id')
+            throw new diagnostics_1.VibeError(t.loc, `Expected type, got '${t.text}'`);
+        this.take();
+        if (t.text === 'int' || t.text === 'f64' || t.text === 'bool' || t.text === 'string' || t.text === 'int_array')
+            return t.text;
+        return (0, exports.recordType)(t.text);
+    }
     block() { this.expect('{'); const out = []; while ((this.peek().kind === 'string' || this.peek().text !== '}') && this.peek().kind !== 'eof')
         out.push(this.stmt()); this.expect('}'); return out; }
     stmt() {
@@ -199,8 +232,18 @@ class Parser {
         const right = this.expr(precedence[op.text]);
         left = { kind: 'binary', op: op.text, left, right, loc: op.loc };
     } return left; }
-    unary() { const t = this.peek(); if (this.match('!') || this.match('-'))
-        return { kind: 'unary', op: t.text, value: this.unary(), loc: t.loc }; if (this.match('(')) {
+    unary() {
+        const t = this.peek();
+        if (this.match('!') || this.match('-'))
+            return { kind: 'unary', op: t.text, value: this.unary(), loc: t.loc };
+        let value = this.primary();
+        while (this.match('.')) {
+            const field = this.id();
+            value = { kind: 'field', target: value, name: field.text, loc: field.loc };
+        }
+        return value;
+    }
+    primary() { const t = this.peek(); if (this.match('(')) {
         const e = this.expr();
         this.expect(')');
         return e;
@@ -230,10 +273,10 @@ class Parser {
 }
 function parseModule(source, file = '<input>') { return new Parser(lex(source, file)).parse(); }
 function compile(source, file = '<input>') { const unit = parseModule(source, file); if (unit.imports.length)
-    throw new diagnostics_1.VibeError(unit.imports[0].loc, 'Imports require a project loader'); const program = { functions: unit.functions }; (0, check_1.check)(program, signatures_1.standardSignatures, { file, line: 1, column: 1 }); return program; }
+    throw new diagnostics_1.VibeError(unit.imports[0].loc, 'Imports require a project loader'); const program = { functions: unit.functions, ...(unit.records ? { records: unit.records } : {}) }; (0, check_1.check)(program, signatures_1.standardSignatures, { file, line: 1, column: 1 }); return program; }
 // Resolution and reading are injected so compilation does not depend on a filesystem.
 function compileProject(entry, load, resolve) {
-    const visiting = new Set(), visited = new Set(), functions = [];
+    const visiting = new Set(), visited = new Set(), functions = [], records = [];
     function visit(file, via) {
         if (visiting.has(file))
             throw new diagnostics_1.VibeError(via ?? { file, line: 1, column: 1 }, `Circular import '${file}'`, 'MK_IMPORT');
@@ -253,11 +296,12 @@ function compileProject(entry, load, resolve) {
         for (const dependency of unit.imports)
             visit(resolve(file, dependency.path), dependency.loc);
         functions.push(...unit.functions);
+        records.push(...(unit.records ?? []));
         visiting.delete(file);
         visited.add(file);
     }
     visit(entry);
-    const program = { functions };
+    const program = { functions, ...(records.length ? { records } : {}) };
     (0, check_1.check)(program, signatures_1.standardSignatures, { file: entry, line: 1, column: 1 });
     return program;
 }

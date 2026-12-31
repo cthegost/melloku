@@ -1,4 +1,5 @@
 import { isInteger, parseInteger, floatToInteger } from '../runtime/conversion';
+import { VibeRecord } from '../runtime/record';
 import { VibeIntArray } from '../runtime/int-array';
 import { stringLength, stringSlice } from '../runtime/strings';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
@@ -11,13 +12,14 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
   const arrays:VibeIntArray[]=[];
   const array=(id:number):VibeIntArray=>{const value=arrays[id];if(!value)throw new Error(`Unknown WASM array ${id}`);return value;};
   const strings=[...artifact.strings], literalCount=strings.length;
+  const records:VibeRecord<number>[]=[];const descriptors=artifact.records??[];
   let depth=1, active=false;
   // Imports run only during a call to a trusted VIBE-compiled export (no start section).
   let budget:ExecutionBudget;
   const intern=(value:string):number=>{const handle=strings.length;strings.push(value);return handle;};
   const stringify=(value:string,id:number):number=>{budget.string(value.length,loc(id));return intern(value);};
   const text=(id:number):string=>{ const v=strings[id]; if(v===undefined) throw new Error(`Unknown WASM string ${id}`); return v; };
-  const vibe={
+  const vibe:Record<string,(...args:number[])=>number|void>={
     add:(a:number,b:number,id:number)=>checked(a+b,id), sub:(a:number,b:number,id:number)=>checked(a-b,id), mul:(a:number,b:number,id:number)=>checked(a*b,id),
     div:(a:number,b:number,id:number)=>{ if (b===0) throw new VibeError(loc(id),'Division by zero'); return checked(Math.trunc(a/b),id); },
     rem:(a:number,b:number,id:number)=>{ if (b===0) throw new VibeError(loc(id),'Division by zero'); return checked(a%b,id); },
@@ -46,6 +48,20 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     f64_sqrt:(a:number,id:number)=>{budget.check(loc(id));const v=Math.sqrt(a);budget.check(loc(id));return v;},
     f64_is_finite:(a:number,id:number)=>{budget.check(loc(id));const v=Number(Number.isFinite(a));budget.check(loc(id));return v;},
   };
+  if(descriptors.length){
+    vibe.record_get=(handle:number,recordId:number,index:number,id:number)=>{
+      const descriptor=descriptors[recordId],value=records[handle];if(!descriptor||!value)throw new VibeError(loc(id),'Invalid record access');
+      return value.get(descriptor.name,index,loc(id));
+    };
+    for(const count of new Set(descriptors.map(d=>d.fields.length))){
+      if(count<1||count>32)throw new Error('Invalid compiled record descriptor');
+      vibe['record_new_'+count]=(...args:number[])=>{
+        const id=args.pop()!,recordId=args.pop()!,descriptor=descriptors[recordId];
+        if(!descriptor||descriptor.fields.length!==count||args.length!==count)throw new VibeError(loc(id),'Invalid record constructor arguments');
+        const value=new VibeRecord(descriptor.name,args,loc(id),budget),handle=records.length;records.push(value);return handle;
+      };
+    }
+  }
   const module=new WebAssembly.Module(artifact.bytes as Uint8Array<ArrayBuffer>);
   // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.
   if(!WebAssembly.Module.imports(module).some(i=>i.kind==='function' && i.module==='vibe' && i.name==='step_v1'))
@@ -64,7 +80,7 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
       budget.check(artifact.locations[0] ?? {file:'<wasm>',line:1,column:1});
       return value;
     } finally {
-      arrays.length=0;
+      arrays.length=0; records.length=0;
       strings.length=literalCount;
       depth=1;
       active=false;

@@ -56,8 +56,31 @@ function knownExpressionTypes(program) { return checkedTypes.get(program); }
 function check(program, builtins, fallback) {
     checkedTypes.delete(program);
     const types = new WeakMap();
-    const signatures = new Map(builtins);
+    const signatures = new Map(builtins), records = new Map();
+    for (const decl of program.records ?? []) {
+        if (decl.name === 'f64' || decl.name === 'main' || signatures.has(decl.name) || records.has(decl.name))
+            throw new index_1.VibeError(decl.loc, `Duplicate or reserved record name '${decl.name}'`, 'MK_TYPE');
+        if (decl.fields.length < 1 || decl.fields.length > 32)
+            throw new index_1.VibeError(decl.loc, 'Record must have 1..32 fields', 'MK_TYPE');
+        const names = new Set();
+        for (const field of decl.fields) {
+            if (names.has(field.name))
+                throw new index_1.VibeError(field.loc, `Duplicate field '${field.name}'`, 'MK_TYPE');
+            names.add(field.name);
+            if ((0, index_1.isRecordType)(field.type) || field.type === 'int_array')
+                throw new index_1.VibeError(field.loc, 'Record fields must be int, f64, bool or string (flat immutable records for now)', 'MK_TYPE');
+        }
+        records.set(decl.name, decl);
+        signatures.set(decl.name, [{ params: decl.fields.map(f => f.type), result: (0, index_1.recordType)(decl.name) }]);
+    }
+    function known(type, loc) {
+        if ((0, index_1.isRecordType)(type) && !records.has((0, index_1.displayType)(type)))
+            throw new index_1.VibeError(loc, `Unknown type '${(0, index_1.displayType)(type)}'`, 'MK_TYPE');
+    }
     for (const fn of program.functions) {
+        known(fn.result, fn.loc);
+        for (const p of fn.params)
+            known(p.type, p.loc);
         if (signatures.has(fn.name))
             throw new index_1.VibeError(fn.loc, `Duplicate function '${fn.name}'`);
         signatures.set(fn.name, [{ params: fn.params.map(p => p.type), result: fn.result }]);
@@ -68,12 +91,21 @@ function check(program, builtins, fallback) {
     if (main.params.length !== 0 || main.result !== 'int')
         throw new index_1.VibeError(main.loc, "Function 'main' must have signature fn main(): int");
     function expect(actual, expected, loc) { if (actual !== expected)
-        throw new index_1.VibeError(loc, `Expected ${expected}, got ${actual}`, 'MK_TYPE'); }
+        throw new index_1.VibeError(loc, `Expected ${(0, index_1.displayType)(expected)}, got ${(0, index_1.displayType)(actual)}`, 'MK_TYPE'); }
     function expression(e, scope) { const result = infer(e, scope); types.set(e, result); return result; }
     function infer(e, scope) {
         switch (e.kind) {
             case 'literal': return e.literalType === 'f64' ? 'f64' : typeof e.value === 'number' ? 'int' : typeof e.value === 'boolean' ? 'bool' : 'string';
             case 'var': return scope.get(e.name, e.loc);
+            case 'field': {
+                const type = expression(e.target, scope), decl = records.get((0, index_1.displayType)(type));
+                if (!(0, index_1.isRecordType)(type) || !decl)
+                    throw new index_1.VibeError(e.loc, `Cannot access field '${e.name}' on ${(0, index_1.displayType)(type)}`, 'MK_TYPE');
+                const field = decl.fields.find(f => f.name === e.name);
+                if (!field)
+                    throw new index_1.VibeError(e.loc, `Unknown field '${e.name}' on ${decl.name}${suggestion(e.name, decl.fields.map(f => f.name))}`, 'MK_TYPE');
+                return field.type;
+            }
             case 'call': {
                 const options = signatures.get(e.name);
                 if (!options)
@@ -84,8 +116,8 @@ function check(program, builtins, fallback) {
                 const types = e.args.map(arg => expression(arg, scope));
                 const match = arity.find(sig => sig.params.every((type, i) => type === types[i]));
                 if (!match) {
-                    const expected = arity.map(sig => `${e.name}(${sig.params.join(', ')}): ${sig.result}`).join(' or ');
-                    throw new index_1.VibeError(e.loc, `No matching signature for '${e.name}(${types.join(', ')})'; expected ${expected}`, 'MK_TYPE');
+                    const expected = arity.map(sig => `${e.name}(${sig.params.map(index_1.displayType).join(', ')}): ${(0, index_1.displayType)(sig.result)}`).join(' or ');
+                    throw new index_1.VibeError(e.loc, `No matching signature for '${e.name}(${types.map(index_1.displayType).join(', ')})'; expected ${expected}`, 'MK_TYPE');
                 }
                 return match.result;
             }
@@ -106,6 +138,8 @@ function check(program, builtins, fallback) {
                     expect(right, left, e.loc);
                     if (left === 'int_array')
                         throw new index_1.VibeError(e.loc, 'Array equality is not supported');
+                    if ((0, index_1.isRecordType)(left))
+                        throw new index_1.VibeError(e.loc, 'Record equality is not supported; compare fields', 'MK_TYPE');
                     return 'bool';
                 }
                 if (e.op === '&&' || e.op === '||') {

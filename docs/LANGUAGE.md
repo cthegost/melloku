@@ -26,11 +26,13 @@ fn main():int {
 ## Syntax overview
 
 ~~~ebnf
-program   = { import }, { function }, EOF ;
+program   = { import }, { function | record }, EOF ;
+record    = "struct", identifier, "{", field, { field }, "}" ;
+field     = identifier, ":", type, ";" ;
 import    = "import", string_literal, ";" ;
 function  = "fn", identifier, "(", [ parameter, { ",", parameter } ], ")", ":", type, block ;
 parameter = identifier, ":", type ;
-type      = "int" | "f64" | "bool" | "string" | "int_array" ;
+type      = "int" | "f64" | "bool" | "string" | "int_array" | identifier ;
 block     = "{", { statement }, "}" ;
 statement = "let", identifier, "=", expression, ";"
           | identifier, "=", expression, ";"
@@ -45,7 +47,8 @@ equality = comparison, { ("==" | "!="), comparison } ;
 comparison = term, { ("<" | "<=" | ">" | ">="), term } ;
 term = factor, { ("+" | "-"), factor } ;
 factor = unary, { ("*" | "/" | "%"), unary } ;
-unary = ("!" | "-"), unary | primary ;
+unary = ("!" | "-"), unary | postfix ;
+postfix = primary, { ".", identifier } ;
 primary = integer | float_literal | string_literal | "true" | "false"
         | identifier, [ "(", [ expression, { ",", expression } ], ")" ]
         | "(", expression, ")" ;
@@ -75,3 +78,7 @@ float rules; no implicit mixing with int. The AST, IR and WASM backends
 support these features. The WASM host also supports `callNumeric(name,args)`
 for numeric signatures, with original execution limits. Native dev.2 supports internal f64 computation; a public native f64 argument/result or float output formatting is rejected with a source-located diagnostic. See [SPEC.md](../SPEC.md)
 for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku).
+
+## Flat immutable nominal records (dev.3)
+
+`struct Point { x:f64; y:f64; }`, `Point(2.5,4.0)`, `p.x`. Type identity is nominal; 1..32 primitive immutable fields; no mutation, nested records, arrays in records, whole-record equality or record host ABI. Constructor charges 16+8*N logical allocation bytes after left-to-right argument evaluation. AST/IR/WASM supported; native rejects selected record graph. See SPEC.md and examples/record-roi.mku.
