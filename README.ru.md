@@ -36,3 +36,5 @@ npm ci, npm run build, npm test, npm run smoke. Версии зависимос�
 **dev.3:** номинальный неизменяемый struct с полями int/f64/bool/string, конструктором и field access, AST/IR/WASM. Native record пока выдаёт понятную ошибку, числовой ABI прежний. Пример: `node dist/src/cli.js wasm examples/record-roi.mku`.
 
 **dev.4:** плотный fixed-length f64_array, проверяемые get/set и `callF64Array` для одного вызова над приватной копией Float64Array. Native f64_array пока явно отклоняется. Пример: `node dist/src/cli.js wasm examples/f64-array-rms.mku`.
+
+**dev.5:** tagged enum с unit/primitive-payload вариантами, исчерпывающий match с типизированным binding. Можно честно описать собственные Option/Result, generic-типы пока не готовы. AST/IR/WASM; native enum unsupported. Пример: `node dist/src/cli.js wasm examples/enum-roi.mku`.

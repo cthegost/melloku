@@ -1,3 +1,4 @@
+import { VibeEnum } from '../runtime/enum';
 import { VibeRecord } from '../runtime/record';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
 import { Location, VibeError } from '../compiler';
@@ -8,7 +9,7 @@ import { NativeFunction, Value } from '../runtime';
 export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFunction>,options?:ExecutionOptions):Value {
   if(program.meteringVersion!==1)throw new Error('Rebuild unmetered VIBE IR');
   const budget=new ExecutionBudget(options);
-  const functions=new Map(program.functions.map(fn=>[fn.name,fn]));
+  const functions=new Map(program.functions.map(fn=>[fn.name,fn])),enums=new Map((program.enums??[]).map(d=>[d.name,d]));
   const targets=new Map<IRFunction,Map<number,number>>();
   for (const fn of program.functions) {
     const labels=new Map<number,number>();
@@ -53,6 +54,19 @@ export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFuncti
         case 'pop': pop(); break;
         case 'unary': { const v=pop(); stack.push(ins.operator==='!' ? !boolean(v,ins.loc) : ins.operandType==='f64' ? -integer(v,ins.loc) : checked(-integer(v,ins.loc),ins.loc)); break; }
         case 'binary': { const b=pop(), a=pop(); stack.push(binary(ins.operator,a,b,ins.loc,ins.operandType==='f64')); break; }
+        case 'enum_new': {
+          const decl=enums.get(ins.name),variant=decl?.variants[ins.variant],payload=ins.hasPayload?pop():undefined;
+          if(!decl||!variant||ins.hasPayload!==(variant.payload!==undefined)||(payload!==undefined&&typeof payload!=='number'&&typeof payload!=='boolean'&&typeof payload!=='string'))throw new VibeError(ins.loc,'Invalid enum construction');
+          stack.push(new VibeEnum(ins.name,ins.variant,decl.variants.length,payload,ins.loc,budget));break;
+        }
+        case 'enum_tag': {
+          const v=pop();if(!(v instanceof VibeEnum))throw new VibeError(ins.loc,'Invalid enum match');
+          stack.push(v.tag(ins.name,ins.loc));break;
+        }
+        case 'enum_get': {
+          const v=pop();if(!(v instanceof VibeEnum))throw new VibeError(ins.loc,'Invalid enum match');
+          stack.push(v.get(ins.name,ins.variant,ins.loc));break;
+        }
         case 'record_new': {
           const values:Value[]=[];for(let i=0;i<ins.fieldTypes.length;i++)values.push(pop());values.reverse();
           if(!values.every((v):v is number|boolean|string=>typeof v==='number'||typeof v==='boolean'||typeof v==='string'))throw new VibeError(ins.loc,'Invalid record constructor arguments');

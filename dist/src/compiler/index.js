@@ -1,7 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.recordType = exports.VibeError = void 0;
+exports.enumType = exports.recordType = exports.VibeError = void 0;
 exports.isRecordType = isRecordType;
+exports.isEnumType = isEnumType;
 exports.displayType = displayType;
 exports.parseModule = parseModule;
 exports.compile = compile;
@@ -14,7 +15,10 @@ Object.defineProperty(exports, "VibeError", { enumerable: true, get: function ()
 const recordType = (name) => `record:${name}`;
 exports.recordType = recordType;
 function isRecordType(type) { return type.startsWith('record:'); }
-function displayType(type) { return isRecordType(type) ? type.slice(7) : type; }
+const enumType = (name) => `enum:${name}`;
+exports.enumType = enumType;
+function isEnumType(type) { return type.startsWith('enum:'); }
+function displayType(type) { return isRecordType(type) ? type.slice(7) : isEnumType(type) ? type.slice(5) : type; }
 const keywords = new Set(['import', 'fn', 'let', 'return', 'if', 'else', 'while', 'true', 'false', 'int', 'bool', 'string', 'int_array']);
 function lex(source, file) {
     const tokens = [];
@@ -143,8 +147,25 @@ class Parser {
             this.expect(';');
             imports.push({ path: token.text, loc: token.loc });
         }
-        const functions = [], records = [];
+        const functions = [], records = [], enums = [];
         while (this.peek().kind !== 'eof') {
+            if (this.peek().kind === 'id' && this.peek().text === 'enum') {
+                const loc = this.take().loc, name = this.id().text;
+                this.expect('{');
+                const variants = [];
+                while (!this.match('}')) {
+                    const v = this.id();
+                    let payload;
+                    if (this.match('(')) {
+                        payload = this.type();
+                        this.expect(')');
+                    }
+                    this.expect(';');
+                    variants.push({ name: v.text, payload, loc: v.loc });
+                }
+                enums.push({ name, variants, loc });
+                continue;
+            }
             if (this.peek().kind === 'id' && this.peek().text === 'struct') {
                 const loc = this.take().loc, name = this.id().text;
                 this.expect('{');
@@ -175,7 +196,7 @@ class Parser {
             const result = this.type();
             functions.push({ name, params, result, body: this.block(), loc });
         }
-        return { imports, functions, ...(records.length ? { records } : {}) };
+        return { imports, functions, ...(records.length ? { records } : {}), ...(enums.length ? { enums } : {}) };
     }
     type() {
         const t = this.peek();
@@ -188,6 +209,23 @@ class Parser {
     }
     block() { this.expect('{'); const out = []; while ((this.peek().kind === 'string' || this.peek().text !== '}') && this.peek().kind !== 'eof')
         out.push(this.stmt()); this.expect('}'); return out; }
+    // A legacy call 'match(x);' remains an ordinary expression statement.
+    // Only a parenthesized scrutinee followed by an arm block selects match.
+    matchAhead() {
+        if (this.peek().kind !== 'id' || this.peek().text !== 'match' || this.peek(1).kind !== 'symbol' || this.peek(1).text !== '(')
+            return false;
+        let depth = 0;
+        for (let i = 1; this.peek(i).kind !== 'eof'; i++) {
+            const token = this.peek(i);
+            if (token.kind !== 'symbol')
+                continue;
+            if (token.text === '(')
+                depth++;
+            if (token.text === ')' && --depth === 0)
+                return this.peek(i + 1).kind === 'symbol' && this.peek(i + 1).text === '{';
+        }
+        return false;
+    }
     stmt() {
         const t = this.peek();
         if (this.match('let')) {
@@ -201,6 +239,24 @@ class Parser {
             const value = this.expr();
             this.expect(';');
             return { kind: 'return', value, loc: t.loc };
+        }
+        if (this.matchAhead()) {
+            this.take();
+            this.expect('(');
+            const value = this.expr();
+            this.expect(')');
+            this.expect('{');
+            const arms = [];
+            while (!this.match('}')) {
+                const t = this.id();
+                this.expect('.');
+                const variant = this.id();
+                this.expect('(');
+                const binding = this.peek().kind === 'symbol' && this.peek().text === ')' ? undefined : this.id().text;
+                this.expect(')');
+                arms.push({ enumName: t.text, variant: variant.text, binding, body: this.block(), loc: t.loc });
+            }
+            return { kind: 'match', value, arms, loc: t.loc };
         }
         if (this.match('if')) {
             this.expect('(');
@@ -239,7 +295,18 @@ class Parser {
         let value = this.primary();
         while (this.match('.')) {
             const field = this.id();
-            value = { kind: 'field', target: value, name: field.text, loc: field.loc };
+            if (value.kind === 'var' && this.match('(')) {
+                const args = [];
+                if (this.peek().kind === 'string' || this.peek().text !== ')') {
+                    do {
+                        args.push(this.expr());
+                    } while (this.match(','));
+                }
+                this.expect(')');
+                value = { kind: 'variant', enumName: value.name, variant: field.text, args, loc: field.loc };
+            }
+            else
+                value = { kind: 'field', target: value, name: field.text, loc: field.loc };
         }
         return value;
     }
@@ -272,11 +339,30 @@ class Parser {
     } this.expect(')'); return { kind: 'call', name, args, loc: t.loc }; }
 }
 function parseModule(source, file = '<input>') { return new Parser(lex(source, file)).parse(); }
+// The parser knows nominal names before their declaration may be imported.
+// Resolve enum names once after loading the full program; legacy record
+// encoding is retained to keep previous IR and WASM metadata unchanged.
+function resolveEnumTypes(program) {
+    const names = new Set((program.enums ?? []).map(e => e.name));
+    const resolve = (t) => isRecordType(t) && names.has(displayType(t)) ? (0, exports.enumType)(displayType(t)) : t;
+    for (const f of program.functions) {
+        f.result = resolve(f.result);
+        for (const p of f.params)
+            p.type = resolve(p.type);
+    }
+    for (const d of program.records ?? [])
+        for (const field of d.fields)
+            field.type = resolve(field.type);
+    for (const e of program.enums ?? [])
+        for (const v of e.variants)
+            if (v.payload !== undefined)
+                v.payload = resolve(v.payload);
+}
 function compile(source, file = '<input>') { const unit = parseModule(source, file); if (unit.imports.length)
-    throw new diagnostics_1.VibeError(unit.imports[0].loc, 'Imports require a project loader'); const program = { functions: unit.functions, ...(unit.records ? { records: unit.records } : {}) }; (0, check_1.check)(program, signatures_1.standardSignatures, { file, line: 1, column: 1 }); return program; }
+    throw new diagnostics_1.VibeError(unit.imports[0].loc, 'Imports require a project loader'); const program = { functions: unit.functions, ...(unit.records ? { records: unit.records } : {}), ...(unit.enums ? { enums: unit.enums } : {}) }; resolveEnumTypes(program); (0, check_1.check)(program, signatures_1.standardSignatures, { file, line: 1, column: 1 }); return program; }
 // Resolution and reading are injected so compilation does not depend on a filesystem.
 function compileProject(entry, load, resolve) {
-    const visiting = new Set(), visited = new Set(), functions = [], records = [];
+    const visiting = new Set(), visited = new Set(), functions = [], records = [], enums = [];
     function visit(file, via) {
         if (visiting.has(file))
             throw new diagnostics_1.VibeError(via ?? { file, line: 1, column: 1 }, `Circular import '${file}'`, 'MK_IMPORT');
@@ -297,11 +383,13 @@ function compileProject(entry, load, resolve) {
             visit(resolve(file, dependency.path), dependency.loc);
         functions.push(...unit.functions);
         records.push(...(unit.records ?? []));
+        enums.push(...(unit.enums ?? []));
         visiting.delete(file);
         visited.add(file);
     }
     visit(entry);
-    const program = { functions, ...(records.length ? { records } : {}) };
+    const program = { functions, ...(records.length ? { records } : {}), ...(enums.length ? { enums } : {}) };
+    resolveEnumTypes(program);
     (0, check_1.check)(program, signatures_1.standardSignatures, { file: entry, line: 1, column: 1 });
     return program;
 }

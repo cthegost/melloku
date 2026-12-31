@@ -1,0 +1,69 @@
+// Explicit results for fractional ROI validation and optional ratios. The
+// caller handles all variants, instead of guessing which numeric sentinel is
+// an error. Flat primitive payloads for this version.
+enum RoiResult {
+  Ok(f64);
+  Empty;
+  InvalidExtent;
+  NonFinite;
+}
+
+enum OptionF64 {
+  Some(f64);
+  None;
+}
+
+fn validate_roi(x:f64,y:f64,w:f64,h:f64):RoiResult {
+  if(!is_finite(x)||!is_finite(y)||!is_finite(w)||!is_finite(h)){return RoiResult.NonFinite();}
+  if(w<0.0||h<0.0){return RoiResult.InvalidExtent();}
+  if(w==0.0||h==0.0){return RoiResult.Empty();}
+  let area=w*h;
+  if(!is_finite(area)||!is_finite(x+w)||!is_finite(y+h)){return RoiResult.NonFinite();}
+  if(area==0.0){return RoiResult.Empty();}
+  return RoiResult.Ok(area);
+}
+
+fn status(x:f64,y:f64,w:f64,h:f64):int {
+  match(validate_roi(x,y,w,h)) {
+    RoiResult.Ok(area) { return 1; }
+    RoiResult.Empty() { return 0; }
+    RoiResult.InvalidExtent() { return -1; }
+    RoiResult.NonFinite() { return -2; }
+  }
+}
+
+fn area_or_zero(x:f64,y:f64,w:f64,h:f64):f64 {
+  match(validate_roi(x,y,w,h)) {
+    RoiResult.Ok(area) { return area; }
+    RoiResult.Empty() { return 0.0; }
+    RoiResult.InvalidExtent() { return 0.0; }
+    RoiResult.NonFinite() { return 0.0; }
+  }
+}
+
+fn safe_ratio(n:f64,d:f64):OptionF64 {
+  if(!is_finite(n)||!is_finite(d)||d==0.0){return OptionF64.None();}
+  let r=n/d;
+  if(!is_finite(r)){return OptionF64.None();}
+  return OptionF64.Some(r);
+}
+
+fn ratio_or(n:f64,d:f64,fallback:f64):f64 {
+  match(safe_ratio(n,d)) {
+    OptionF64.None() { return fallback; }
+    OptionF64.Some(value) { return value; }
+  }
+}
+
+fn main():int {
+  let r=validate_roi(0.25,0.5,3.5,2.0);
+  match(r) {
+    RoiResult.Ok(area) { print(area); }
+    RoiResult.Empty() { print("empty"); }
+    RoiResult.InvalidExtent() { print("invalid extent"); }
+    RoiResult.NonFinite() { print("non-finite"); }
+  }
+  print(ratio_or(3.5,2.0,-1.0));
+  print(ratio_or(3.5,0.0,-1.0));
+  return status(0.0,0.0,-1.0,1.0);
+}

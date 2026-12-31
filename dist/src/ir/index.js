@@ -17,7 +17,7 @@ class Scope {
 }
 function lower(program) {
     const types = (0, check_1.check)(program, signatures_1.standardSignatures, program.functions[0]?.loc ?? { file: '<input>', line: 1, column: 1 });
-    const records = new Map((program.records ?? []).map(d => [d.name, d]));
+    const records = new Map((program.records ?? []).map(d => [d.name, d])), enums = new Map((program.enums ?? []).map(d => [d.name, d]));
     const typeOf = (expr) => { const type = types.get(expr); if (!type)
         throw new Error('IR lowering: missing expression type'); return type; };
     function lowerFunction(fn) {
@@ -38,6 +38,13 @@ function lower(program) {
                 case 'var':
                     code.push({ op: 'load', slot: scope.get(e.name), loc: e.loc });
                     break;
+                case 'variant': {
+                    for (const arg of e.args)
+                        expression(arg, scope);
+                    const decl = enums.get(e.enumName);
+                    code.push({ op: 'enum_new', name: decl.name, variant: decl.variants.findIndex(v => v.name === e.variant), hasPayload: e.args.length === 1, loc: e.loc });
+                    break;
+                }
                 case 'field': {
                     expression(e.target, scope);
                     const name = (0, compiler_1.displayType)(typeOf(e.target)), decl = records.get(name);
@@ -98,6 +105,37 @@ function lower(program) {
                         expression(st.value, scope);
                         code.push({ op: 'return', loc: st.loc });
                         break;
+                    case 'match': {
+                        // The typed checker proved exactly one arm per variant. Evaluate the
+                        // scrutinee once, validate its nominal tag, then branch in source
+                        // arm order. No extra source fuel for synthetic comparisons/storage.
+                        const type = typeOf(st.value), name = (0, compiler_1.displayType)(type), decl = enums.get(name);
+                        expression(st.value, scope);
+                        const object = locals.length;
+                        locals.push(type);
+                        code.push({ op: 'store', slot: object, loc: st.loc });
+                        const tag = locals.length;
+                        locals.push('int');
+                        code.push({ op: 'load', slot: object, loc: st.loc }, { op: 'enum_tag', name, loc: st.loc }, { op: 'store', slot: tag, loc: st.loc });
+                        const end = label();
+                        st.arms.forEach((arm, i) => {
+                            const index = decl.variants.findIndex(v => v.name === arm.variant), variant = decl.variants[index], last = i === st.arms.length - 1, otherwise = label(), child = new Scope(scope);
+                            if (!last)
+                                code.push({ op: 'load', slot: tag, loc: arm.loc }, { op: 'const', type: 'int', value: index, loc: arm.loc }, { op: 'binary', operator: '==', operandType: 'int', resultType: 'bool', loc: arm.loc }, { op: 'jump_if_false', label: otherwise, loc: arm.loc });
+                            if (arm.binding !== undefined && variant.payload !== undefined) {
+                                const slot = locals.length;
+                                locals.push(variant.payload);
+                                child.define(arm.binding, slot);
+                                code.push({ op: 'load', slot: object, loc: arm.loc }, { op: 'enum_get', name, variant: index, resultType: variant.payload, loc: arm.loc }, { op: 'store', slot, loc: arm.loc });
+                            }
+                            block(arm.body, child);
+                            code.push({ op: 'jump', label: end, loc: arm.loc });
+                            if (!last)
+                                code.push({ op: 'label', label: otherwise, loc: arm.loc });
+                        });
+                        code.push({ op: 'label', label: end, loc: st.loc });
+                        break;
+                    }
                     case 'if': {
                         const otherwise = label(), end = label();
                         expression(st.condition, scope);
@@ -124,5 +162,5 @@ function lower(program) {
         block(fn.body, root);
         return { name: fn.name, params: fn.params.map(p => p.type), result: fn.result, locals, code, steps, loc: fn.loc };
     }
-    return { functions: program.functions.map(lowerFunction), meteringVersion: 1, ...(program.records?.length ? { records: program.records } : {}) };
+    return { functions: program.functions.map(lowerFunction), meteringVersion: 1, ...(program.records?.length ? { records: program.records } : {}), ...(program.enums?.length ? { enums: program.enums } : {}) };
 }

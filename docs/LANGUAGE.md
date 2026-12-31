@@ -26,7 +26,9 @@ fn main():int {
 ## Syntax overview
 
 ~~~ebnf
-program   = { import }, { function | record }, EOF ;
+program   = { import }, { function | record | enum_decl }, EOF ;
+enum_decl = "enum", identifier, "{", variant, { variant }, "}" ;
+variant   = identifier, [ "(", type, ")" ], ";" ;
 record    = "struct", identifier, "{", field, { field }, "}" ;
 field     = identifier, ":", type, ";" ;
 import    = "import", string_literal, ";" ;
@@ -39,7 +41,9 @@ statement = "let", identifier, "=", expression, ";"
           | "return", expression, ";"
           | "if", "(", expression, ")", block, [ "else", block ]
           | "while", "(", expression, ")", block
+          | "match", "(", expression, ")", "{", arm, { arm }, "}"
           | expression, ";" ;
+arm = identifier, ".", identifier, "(", [ identifier ], ")", block ;
 expression = or ;
 or = and, { "||", and } ;
 and = equality, { "&&", equality } ;
@@ -48,7 +52,7 @@ comparison = term, { ("<" | "<=" | ">" | ">="), term } ;
 term = factor, { ("+" | "-"), factor } ;
 factor = unary, { ("*" | "/" | "%"), unary } ;
 unary = ("!" | "-"), unary | postfix ;
-postfix = primary, { ".", identifier } ;
+postfix = primary, { ".", identifier, [ "(", [ expression ], ")" ] } ;
 primary = integer | float_literal | string_literal | "true" | "false"
         | identifier, [ "(", [ expression, { ",", expression } ], ")" ]
         | "(", expression, ")" ;
@@ -86,3 +90,7 @@ for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku
 ## Dense f64 arrays (dev.4)
 
 `f64_array_new(int):f64_array`, `f64_array_length(f64_array):int`, `f64_array_get(f64_array,int):f64`, `f64_array_set(f64_array,int,f64):f64`. Fixed 0..1m elements, 16+8*N logical allocation bytes, dense Float64Array, shared mutable guest references, checked indices, no implicit int conversions. Immutable records cannot contain f64 arrays. `callF64Array(name,input)` is an explicit host-only bridge for f64_array → int/f64 signatures; copies nonshared Float64Array view to private budgeted storage, one execution budget, no raw handles or returned arrays. AST/IR/WASM supported, native array graph rejected. See SPEC.md and examples/f64-array-rms.mku.
+
+## Tagged enum and exhaustive match (dev.5)
+
+`enum OptionF64 { Some(f64); None; }`, `OptionF64.Some(1.25)`, `OptionF64.None()`. Nominal immutable value, 1..32 variants, optional single primitive payload. Statement `match (v) {OptionF64.Some(x){...} OptionF64.None(){...}}` must list every variant exactly once. Scrutinee evaluated once, only chosen arm runs, bindings typed and scoped to their arm; no generics, wildcard, or expression match. Constructor logical charge 16/24 bytes. AST/IR/WASM, run-local handles; public host ABI excludes enums. Native selected enum graph rejected. See SPEC.md and examples/enum-roi.mku.

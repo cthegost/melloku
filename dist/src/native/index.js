@@ -67,6 +67,8 @@ function emitNativeC(program, entryName, options = {}) {
     const start = byName.get(entryName);
     if (!start)
         throw new Error('AOT requires an exported int function with int arguments: ' + entryName);
+    if ([start.f.result, ...start.f.params].some(t => t.startsWith('enum:')))
+        unsupported(start.f.loc, 'enums are not supported by native AOT yet; use WASM');
     if ([start.f.result, ...start.f.params].includes('f64_array'))
         unsupported(start.f.loc, 'f64_array is not supported by native AOT yet; use WASM');
     if ([start.f.result, ...start.f.params].some(t => t.startsWith('record:')))
@@ -90,6 +92,8 @@ function emitNativeC(program, entryName, options = {}) {
         requireCondition(f.params.length <= f.locals.length && f.steps.length <= f.code.length, 'Invalid checked IR locals or metering');
         if (f.locals.length > MAX_FRAME_VALUES)
             limit(f.loc, 'too many locals');
+        if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('enum:')))
+            unsupported(f.loc, 'enums are not supported by native AOT yet; use WASM');
         if ([...f.params, ...f.locals, f.result].includes('f64_array'))
             unsupported(f.loc, 'f64_array is not supported by native AOT yet; use WASM');
         if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('record:')))
@@ -100,6 +104,8 @@ function emitNativeC(program, entryName, options = {}) {
             unsupported(f.loc, 'string types are outside the numeric/bool/int_array subset');
         // Reject unsupported operations in the selected functions, including dead branches.
         for (const ins of f.code) {
+            if (ins.op === 'enum_new' || ins.op === 'enum_tag' || ins.op === 'enum_get')
+                unsupported(ins.loc, 'enums are not supported by native AOT yet; use WASM');
             if (ins.op === 'record_new' || ins.op === 'record_get')
                 unsupported(ins.loc, 'records are not supported by native AOT yet; use WASM');
             if (ins.op === 'const' && ins.type === 'f64' || (ins.op === 'binary' || ins.op === 'unary') && (ins.operandType === 'f64' || ins.resultType === 'f64') || ins.op === 'call' && (ins.argumentTypes.includes('f64') || ins.resultType === 'f64'))
@@ -109,6 +115,8 @@ function emitNativeC(program, entryName, options = {}) {
             if ((ins.op === 'binary' || ins.op === 'unary') && (!primitive.has(ins.operandType) || !primitive.has(ins.resultType) || ins.operandType === 'int_array'))
                 unsupported(ins.loc, 'operator on ' + ins.operandType);
             if (ins.op === 'call') {
+                if ([...ins.argumentTypes, ins.resultType].some(t => t.startsWith('enum:')))
+                    unsupported(ins.loc, 'enums are not supported by native AOT yet; use WASM');
                 if ([...ins.argumentTypes, ins.resultType].includes('f64_array'))
                     unsupported(ins.loc, 'f64_array is not supported by native AOT yet; use WASM');
                 if ([...ins.argumentTypes, ins.resultType].some(t => t.startsWith('record:')))

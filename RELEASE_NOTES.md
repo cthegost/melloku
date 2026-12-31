@@ -1,3 +1,9 @@
+# dev.5: Nominal tagged enum + exhaustive match
+
+- Unit or single primitive payload variants; contextual enum/match syntax, static nominal membership and exhaustive arm checking.
+- AST/IR/WASM with exactly-once scrutinee, arm scope, original metering, immutable values, budgeted allocations and invocation-local handles.
+- User-defined Option/Result-like types; generic types and native enum graph explicitly unsupported.
+
 # dev.4: Typed dense floating arrays
 
 - Fixed-length f64_array with typed mutable guest reference semantics, checked indexing and original allocation limits.

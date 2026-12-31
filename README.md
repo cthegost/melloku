@@ -2,6 +2,8 @@
 
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
 
+**Dev.5:** nominal tagged enum with unit/single primitive payload, statically exhaustive match and typed binding in AST/IR/WASM; try `node dist/src/cli.js wasm examples/enum-roi.mku`. Native enum graph rejected.
+
 **Dev.4:** dense fixed-length typed `f64_array` and an opt-in single-call WASM numeric bridge with checked private buffer copy. Try `node dist/src/cli.js wasm examples/f64-array-rms.mku`. Native rejects graphs with f64_array explicitly.
 
 **Dev.3:** nominal flat immutable structs, field access and typed constructors in AST/IR/WASM. Try `node dist/src/cli.js wasm examples/record-roi.mku`. Native rejects record graphs explicitly.
@@ -60,7 +62,7 @@ node demo-wasm/run.cjs
 - AST interpreter (default), typed IR (experimental API), WebAssembly with a checked JavaScript host, and optional C17 AOT packages for a restricted computation subset.
 - Execution budgets: source step fuel, logical allocations, output bytes, call depth, deadline and cancellation; these are language/runtime controls, **not an OS sandbox**.
 
-The language supports flat nominal immutable structs in AST/IR/WASM (dev.3), but does not yet have nested/native structs, general collections, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
+The language supports flat nominal immutable structs in AST/IR/WASM (dev.3), but does not yet have nested/native structs, general collections, generic enums, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
 
 ## Experimental native AOT
 

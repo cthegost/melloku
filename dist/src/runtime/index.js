@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.run = run;
+const enum_1 = require("./enum");
 const record_1 = require("./record");
 const limits_1 = require("./limits");
 const compiler_1 = require("../compiler");
@@ -27,7 +28,7 @@ class Scope {
 function run(program, natives, options) {
     const types = (0, check_1.knownExpressionTypes)(program) ?? (0, check_1.check)(program, signatures_1.standardSignatures, program.functions[0]?.loc ?? { file: '<input>', line: 1, column: 1 });
     const budget = new limits_1.ExecutionBudget(options);
-    const funcs = new Map(), records = new Map((program.records ?? []).map(d => [d.name, d]));
+    const funcs = new Map(), records = new Map((program.records ?? []).map(d => [d.name, d])), enums = new Map((program.enums ?? []).map(d => [d.name, d]));
     for (const fn of program.functions) {
         if (funcs.has(fn.name) || natives.has(fn.name))
             throw new compiler_1.VibeError(fn.loc, `Duplicate function '${fn.name}'`);
@@ -79,6 +80,17 @@ function run(program, natives, options) {
         switch (e.kind) {
             case 'literal': return e.value;
             case 'var': return s.get(e.name, e.loc);
+            case 'variant': {
+                const decl = enums.get(e.enumName);
+                if (!decl)
+                    throw new compiler_1.VibeError(e.loc, 'Invalid enum construction');
+                const index = decl.variants.findIndex(v => v.name === e.variant), variant = decl.variants[index];
+                const values = e.args.map(a => evalExpr(a, s));
+                const payload = values[0];
+                if (!variant || values.length !== (variant.payload === undefined ? 0 : 1) || (payload !== undefined && typeof payload !== 'number' && typeof payload !== 'boolean' && typeof payload !== 'string'))
+                    throw new compiler_1.VibeError(e.loc, 'Invalid enum construction');
+                return new enum_1.VibeEnum(decl.name, index, decl.variants.length, payload, e.loc, budget);
+            }
             case 'field': {
                 const value = evalExpr(e.target, s), type = types.get(e.target), decl = type && records.get((0, compiler_1.displayType)(type));
                 if (!(value instanceof record_1.VibeRecord) || !decl)
@@ -131,38 +143,56 @@ function run(program, natives, options) {
             }
         }
     }
-    function block(stmts, s) { for (const st of stmts) {
-        if (st.kind !== 'while')
-            budget.step(st.loc);
-        switch (st.kind) {
-            case 'let':
-                s.define(st.name, evalExpr(st.value, s), st.loc);
-                break;
-            case 'assign':
-                s.set(st.name, evalExpr(st.value, s), st.loc);
-                break;
-            case 'expr':
-                evalExpr(st.value, s);
-                break;
-            case 'return': return { value: evalExpr(st.value, s) };
-            case 'if': {
-                const r = block(bool(evalExpr(st.condition, s), st.loc) ? st.yes : st.no, new Scope(s));
-                if (r)
-                    return r;
-                break;
-            }
-            case 'while':
-                while (true) {
-                    budget.step(st.loc);
-                    if (!bool(evalExpr(st.condition, s), st.loc))
-                        break;
-                    const r = block(st.body, new Scope(s));
+    function block(stmts, s) {
+        for (const st of stmts) {
+            if (st.kind !== 'while')
+                budget.step(st.loc);
+            switch (st.kind) {
+                case 'let':
+                    s.define(st.name, evalExpr(st.value, s), st.loc);
+                    break;
+                case 'assign':
+                    s.set(st.name, evalExpr(st.value, s), st.loc);
+                    break;
+                case 'expr':
+                    evalExpr(st.value, s);
+                    break;
+                case 'return': return { value: evalExpr(st.value, s) };
+                case 'match': {
+                    const value = evalExpr(st.value, s), type = types.get(st.value), decl = type && enums.get((0, compiler_1.displayType)(type));
+                    if (!(value instanceof enum_1.VibeEnum) || !decl)
+                        throw new compiler_1.VibeError(st.loc, 'Invalid enum match');
+                    const tag = value.tag(decl.name, st.loc), variant = decl.variants[tag], arm = st.arms.find(a => a.variant === variant.name);
+                    if (!arm)
+                        throw new compiler_1.VibeError(st.loc, 'Invalid enum match');
+                    const child = new Scope(s);
+                    if (arm.binding !== undefined)
+                        child.define(arm.binding, value.get(decl.name, tag, arm.loc), arm.loc);
+                    const r = block(arm.body, child);
                     if (r)
                         return r;
+                    break;
                 }
-                break;
+                case 'if': {
+                    const r = block(bool(evalExpr(st.condition, s), st.loc) ? st.yes : st.no, new Scope(s));
+                    if (r)
+                        return r;
+                    break;
+                }
+                case 'while':
+                    while (true) {
+                        budget.step(st.loc);
+                        if (!bool(evalExpr(st.condition, s), st.loc))
+                            break;
+                        const r = block(st.body, new Scope(s));
+                        if (r)
+                            return r;
+                    }
+                    break;
+            }
         }
-    } return undefined; }
+        return undefined;
+    }
     const entry = funcs.get('main')?.loc ?? fallback;
     const value = call('main', [], entry);
     budget.check(entry);

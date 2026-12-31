@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runIR = runIR;
+const enum_1 = require("../runtime/enum");
 const record_1 = require("../runtime/record");
 const limits_1 = require("../runtime/limits");
 const compiler_1 = require("../compiler");
@@ -9,7 +10,7 @@ function runIR(program, natives, options) {
     if (program.meteringVersion !== 1)
         throw new Error('Rebuild unmetered VIBE IR');
     const budget = new limits_1.ExecutionBudget(options);
-    const functions = new Map(program.functions.map(fn => [fn.name, fn]));
+    const functions = new Map(program.functions.map(fn => [fn.name, fn])), enums = new Map((program.enums ?? []).map(d => [d.name, d]));
     const targets = new Map();
     for (const fn of program.functions) {
         const labels = new Map();
@@ -118,6 +119,27 @@ function runIR(program, natives, options) {
                 case 'binary': {
                     const b = pop(), a = pop();
                     stack.push(binary(ins.operator, a, b, ins.loc, ins.operandType === 'f64'));
+                    break;
+                }
+                case 'enum_new': {
+                    const decl = enums.get(ins.name), variant = decl?.variants[ins.variant], payload = ins.hasPayload ? pop() : undefined;
+                    if (!decl || !variant || ins.hasPayload !== (variant.payload !== undefined) || (payload !== undefined && typeof payload !== 'number' && typeof payload !== 'boolean' && typeof payload !== 'string'))
+                        throw new compiler_1.VibeError(ins.loc, 'Invalid enum construction');
+                    stack.push(new enum_1.VibeEnum(ins.name, ins.variant, decl.variants.length, payload, ins.loc, budget));
+                    break;
+                }
+                case 'enum_tag': {
+                    const v = pop();
+                    if (!(v instanceof enum_1.VibeEnum))
+                        throw new compiler_1.VibeError(ins.loc, 'Invalid enum match');
+                    stack.push(v.tag(ins.name, ins.loc));
+                    break;
+                }
+                case 'enum_get': {
+                    const v = pop();
+                    if (!(v instanceof enum_1.VibeEnum))
+                        throw new compiler_1.VibeError(ins.loc, 'Invalid enum match');
+                    stack.push(v.get(ins.name, ins.variant, ins.loc));
                     break;
                 }
                 case 'record_new': {

@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.createWasmRuntime = createWasmRuntime;
 exports.runWasm = runWasm;
 const conversion_1 = require("../runtime/conversion");
+const enum_1 = require("../runtime/enum");
 const f64_array_1 = require("../runtime/f64-array");
 const record_1 = require("../runtime/record");
 const int_array_1 = require("../runtime/int-array");
@@ -23,6 +24,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
     const strings = [...artifact.strings], literalCount = strings.length;
     const records = [];
     const descriptors = artifact.records ?? [];
+    const enumValues = [], enumDescriptors = artifact.enums ?? [];
     let depth = 1, active = false;
     // Imports run only during a call to a trusted VIBE-compiled export (no start section).
     let budget;
@@ -86,6 +88,30 @@ function createWasmRuntime(artifact, write, readLine, options) {
             };
         }
     }
+    if (enumDescriptors.length) {
+        function construct(enumId, tag, payload, id) {
+            const descriptor = enumDescriptors[enumId], variant = descriptor?.variants[tag];
+            if (!descriptor || !variant || (payload === undefined) !== (variant.payload === undefined))
+                throw new diagnostics_1.VibeError(loc(id), 'Invalid enum construction');
+            const value = new enum_1.VibeEnum(descriptor.name, tag, descriptor.variants.length, payload, loc(id), budget), handle = enumValues.length;
+            enumValues.push(value);
+            return handle;
+        }
+        vibe.enum_new0 = (enumId, tag, id) => construct(enumId, tag, undefined, id);
+        vibe.enum_new1 = (payload, enumId, tag, id) => construct(enumId, tag, payload, id);
+        vibe.enum_tag = (handle, enumId, id) => {
+            const v = enumValues[handle], descriptor = enumDescriptors[enumId];
+            if (!v || !descriptor)
+                throw new diagnostics_1.VibeError(loc(id), 'Invalid enum match');
+            return v.tag(descriptor.name, loc(id));
+        };
+        vibe.enum_get = (handle, enumId, tag, id) => {
+            const v = enumValues[handle], descriptor = enumDescriptors[enumId];
+            if (!v || !descriptor)
+                throw new diagnostics_1.VibeError(loc(id), 'Invalid enum match');
+            return v.get(descriptor.name, tag, loc(id));
+        };
+    }
     const module = new WebAssembly.Module(artifact.bytes);
     // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.
     if (!WebAssembly.Module.imports(module).some(i => i.kind === 'function' && i.module === 'vibe' && i.name === 'step_v1'))
@@ -113,6 +139,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
             arrays.length = 0;
             records.length = 0;
             f64Arrays.length = 0;
+            enumValues.length = 0;
             strings.length = literalCount;
             depth = 1;
             active = false;

@@ -1,4 +1,4 @@
-import { Expr, Location, Program, Stmt, VibeError, VibeType, recordType, isRecordType, displayType, RecordDecl } from './index';
+import { Expr, Location, Program, Stmt, VibeError, VibeType, recordType, isRecordType, displayType, RecordDecl, EnumDecl, enumType, isEnumType } from './index';
 import type { Signature } from '../stdlib/signatures';
 // Only suggest one unambiguous nearby spelling; ties produce no guess.
 function suggestion(name:string, candidates:Iterable<string>):string {
@@ -36,7 +36,7 @@ const checkedTypes=new WeakMap<Program,WeakMap<Expr,VibeType>>();
 export function knownExpressionTypes(program:Program):WeakMap<Expr,VibeType>|undefined {return checkedTypes.get(program);}
 export function check(program:Program, builtins:ReadonlyMap<string,readonly Signature[]>, fallback:Location):WeakMap<Expr,VibeType> {
   checkedTypes.delete(program);const types=new WeakMap<Expr,VibeType>();
-  const signatures=new Map(builtins),records=new Map<string,RecordDecl>();
+  const signatures=new Map(builtins),records=new Map<string,RecordDecl>(),enums=new Map<string,EnumDecl>();
   for(const decl of program.records??[]){
     if(decl.name==='f64'||decl.name==='f64_array'||decl.name==='main'||signatures.has(decl.name)||records.has(decl.name))throw new VibeError(decl.loc,`Duplicate or reserved record name '${decl.name}'`,'MK_TYPE');
     if(decl.fields.length<1||decl.fields.length>32)throw new VibeError(decl.loc,'Record must have 1..32 fields','MK_TYPE');
@@ -44,16 +44,27 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
     for(const field of decl.fields){
       if(names.has(field.name))throw new VibeError(field.loc,`Duplicate field '${field.name}'`,'MK_TYPE');
       names.add(field.name);
-      if(isRecordType(field.type)||field.type==='int_array'||field.type==='f64_array')throw new VibeError(field.loc,'Record fields must be int, f64, bool or string (flat immutable records for now)','MK_TYPE');
+      if(isRecordType(field.type)||isEnumType(field.type)||field.type==='int_array'||field.type==='f64_array')throw new VibeError(field.loc,'Record fields must be int, f64, bool or string (flat immutable records for now)','MK_TYPE');
     }
     records.set(decl.name,decl);signatures.set(decl.name,[{params:decl.fields.map(f=>f.type),result:recordType(decl.name)}]);
   }
+  for(const decl of program.enums??[]){
+    if(['f64','f64_array','main'].includes(decl.name)||signatures.has(decl.name)||records.has(decl.name)||enums.has(decl.name))throw new VibeError(decl.loc,`Duplicate or reserved enum name '${decl.name}'`,'MK_TYPE');
+    if(decl.variants.length<1||decl.variants.length>32)throw new VibeError(decl.loc,'Enum must have 1..32 variants','MK_TYPE');
+    const names=new Set<string>();
+    for(const v of decl.variants){
+      if(names.has(v.name))throw new VibeError(v.loc,`Duplicate variant '${v.name}'`,'MK_TYPE');
+      names.add(v.name);
+      if(v.payload!==undefined&&!['int','f64','bool','string'].includes(v.payload))throw new VibeError(v.loc,'Enum payload must be int, f64, bool or string (flat enum for now)','MK_TYPE');
+    }
+    enums.set(decl.name,decl);
+  }
   function known(type:VibeType,loc:Location):void{
-    if(isRecordType(type)&&!records.has(displayType(type)))throw new VibeError(loc,`Unknown type '${displayType(type)}'`,'MK_TYPE');
+    if((isRecordType(type)&&!records.has(displayType(type)))||(isEnumType(type)&&!enums.has(displayType(type))))throw new VibeError(loc,`Unknown type '${displayType(type)}'`,'MK_TYPE');
   }
   for (const fn of program.functions) {
     known(fn.result,fn.loc);for(const p of fn.params)known(p.type,p.loc);
-    if (signatures.has(fn.name)) throw new VibeError(fn.loc,`Duplicate function '${fn.name}'`);
+    if (signatures.has(fn.name)||enums.has(fn.name)) throw new VibeError(fn.loc,`Duplicate function '${fn.name}'`);
     signatures.set(fn.name,[{params:fn.params.map(p=>p.type),result:fn.result}]);
   }
   const main=program.functions.find(fn=>fn.name === 'main');
@@ -65,6 +76,16 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
     switch(e.kind) {
       case 'literal': return e.literalType==='f64'?'f64':typeof e.value === 'number' ? 'int' : typeof e.value === 'boolean' ? 'bool' : 'string';
       case 'var': return scope.get(e.name,e.loc);
+      case 'variant': {
+        const decl=enums.get(e.enumName);
+        if(!decl)throw new VibeError(e.loc,`Unknown enum '${e.enumName}'`,'MK_TYPE');
+        const v=decl.variants.find(v=>v.name===e.variant);
+        if(!v)throw new VibeError(e.loc,`Unknown variant '${e.enumName}.${e.variant}'`,'MK_TYPE');
+        const arity=v.payload===undefined?0:1;
+        if(e.args.length!==arity)throw new VibeError(e.loc,`Variant '${e.enumName}.${e.variant}' expects ${arity} arguments, got ${e.args.length}`,'MK_TYPE');
+        if(v.payload!==undefined)expect(expression(e.args[0]!,scope),v.payload,e.loc);
+        return enumType(e.enumName);
+      }
       case 'field': {
         const type=expression(e.target,scope),decl=records.get(displayType(type));
         if(!isRecordType(type)||!decl)throw new VibeError(e.loc,`Cannot access field '${e.name}' on ${displayType(type)}`,'MK_TYPE');
@@ -89,7 +110,7 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
       }
       case 'binary': {
         const left=expression(e.left,scope), right=expression(e.right,scope);
-        if (e.op === '==' || e.op === '!=') { expect(right,left,e.loc); if(left==='int_array'||left==='f64_array')throw new VibeError(e.loc,'Array equality is not supported'); if(isRecordType(left))throw new VibeError(e.loc,'Record equality is not supported; compare fields','MK_TYPE'); return 'bool'; }
+        if (e.op === '==' || e.op === '!=') { expect(right,left,e.loc); if(left==='int_array'||left==='f64_array')throw new VibeError(e.loc,'Array equality is not supported'); if(isRecordType(left))throw new VibeError(e.loc,'Record equality is not supported; compare fields','MK_TYPE'); if(isEnumType(left))throw new VibeError(e.loc,'Enum equality is not supported; match the variant','MK_TYPE'); return 'bool'; }
         if (e.op === '&&' || e.op === '||') { expect(left,'bool',e.loc); expect(right,'bool',e.loc); return 'bool'; }
         if (e.op === '+' && left === 'string') { expect(right,'string',e.loc); return 'string'; }
         if(left==='f64'){expect(right,'f64',e.loc);return ['<','<=','>','>='].includes(e.op)?'bool':'f64';}
@@ -106,6 +127,24 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
         case 'assign': { const type=scope.get(st.name,st.loc); expect(expression(st.value,scope),type,st.loc); break; }
         case 'expr': expression(st.value,scope); break;
         case 'return': expect(expression(st.value,scope),result,st.loc); returns=true; break;
+        case 'match': {
+          const type=expression(st.value,scope),decl=enums.get(displayType(type));
+          if(!isEnumType(type)||!decl)throw new VibeError(st.loc,'Match requires an enum value','MK_TYPE');
+          const seen=new Set<string>();let allReturn=true;
+          for(const arm of st.arms){
+            if(arm.enumName!==decl.name)throw new VibeError(arm.loc,`Expected pattern of ${decl.name}, got ${arm.enumName}`,'MK_TYPE');
+            const variant=decl.variants.find(v=>v.name===arm.variant);
+            if(!variant)throw new VibeError(arm.loc,`Unknown variant '${decl.name}.${arm.variant}'`,'MK_TYPE');
+            if(seen.has(arm.variant))throw new VibeError(arm.loc,`Duplicate match arm '${arm.variant}'`,'MK_TYPE');
+            seen.add(arm.variant);
+            if((variant.payload===undefined)!==(arm.binding===undefined))throw new VibeError(arm.loc,`Pattern '${decl.name}.${variant.name}' expects ${variant.payload===undefined?0:1} bindings`,'MK_TYPE');
+            const child=new Scope(scope);if(variant.payload!==undefined&&arm.binding!==undefined)child.define(arm.binding,variant.payload,arm.loc);
+            const armReturns=block(arm.body,child,result);allReturn=allReturn&&armReturns;
+          }
+          const missing=decl.variants.filter(v=>!seen.has(v.name));
+          if(missing.length)throw new VibeError(st.loc,`Non-exhaustive match; missing ${missing.map(v=>decl.name+'.'+v.name).join(', ')}`,'MK_TYPE');
+          returns ||= allReturn;break;
+        }
         case 'if': { expect(expression(st.condition,scope),'bool',st.condition.loc); const yes=block(st.yes,new Scope(scope),result); const no=block(st.no,new Scope(scope),result); returns ||= yes && no; break; }
         case 'while': expect(expression(st.condition,scope),'bool',st.condition.loc); block(st.body,new Scope(scope),result); break;
       }

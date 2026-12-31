@@ -7,7 +7,7 @@ const { readLineFromFd } = require('./input');
 try {
   const metadata=JSON.parse(readFileSync(join(__dirname,'program.json'),'utf8'));
   if (metadata.version !== 1) throw new Error('Unsupported VIBE WASM package version');
-  const artifact={bytes:readFileSync(join(__dirname,'program.wasm')),locations:metadata.locations,strings:metadata.strings,functions:metadata.functions,records:metadata.records};
+  const artifact={bytes:readFileSync(join(__dirname,'program.wasm')),locations:metadata.locations,strings:metadata.strings,functions:metadata.functions,records:metadata.records,enums:metadata.enums};
   runWasm(artifact,text=>process.stdout.write(text),()=>readLineFromFd(0),executionOptionsFromEnv(process.env));
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

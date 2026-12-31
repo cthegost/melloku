@@ -1,6 +1,6 @@
 # Unreleased candidate
 
-Local candidate metadata: 0.2.1-dev.4. No tag, upload or npm publication. Project-owned candidate code: [MIT + No Claude 1.0](LICENSE). Existing third-party terms are unchanged.
+Local candidate metadata: 0.2.1-dev.5. No tag, upload or npm publication. Project-owned candidate code: [MIT + No Claude 1.0](LICENSE). Existing third-party terms are unchanged.
 
 ## Previous release: Melloku 0.2.0
 

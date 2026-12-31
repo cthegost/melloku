@@ -54,7 +54,9 @@ function buildWasm(program, options = {}) {
     const counts = [...new Set(program.functions.flatMap(fn => fn.code.filter((i) => i.op === 'record_new').map(i => i.fieldTypes.length)))].sort((a, b) => a - b);
     const numberImports = usesFloat ? [...originalImports, 'f64_rem', 'f64_to_int', 'f64_from_int', 'f64_sqrt', 'f64_is_finite'] : originalImports;
     const arrayImports = usesF64Array ? [...numberImports, 'f64_array_new', 'f64_array_length', 'f64_array_get', 'f64_array_set'] : numberImports;
-    const imports = records.length ? [...arrayImports, 'record_get', ...counts.map(n => 'record_new_' + n)] : arrayImports;
+    const recordImports = records.length ? [...arrayImports, 'record_get', ...counts.map(n => 'record_new_' + n)] : arrayImports;
+    const enums = program.enums ?? [], enumIds = new Map(enums.map((d, i) => [d.name, i]));
+    const imports = enums.length ? [...recordImports, 'enum_new0', 'enum_new1', 'enum_tag', 'enum_get'] : recordImports;
     const locations = [];
     const strings = [];
     const functionIndices = new Map(program.functions.map((fn, i) => [fn.name, imports.length + i]));
@@ -74,6 +76,13 @@ function buildWasm(program, options = {}) {
                 unsupported(ins);
             if (ins.op === 'binary' && (!['+', '-', '*', '/', '%', '==', '!=', '<', '<=', '>', '>='].includes(ins.operator) || (ins.operandType === 'string' && !['+', '==', '!='].includes(ins.operator))))
                 unsupported(ins);
+            if (ins.op === 'enum_tag' && !enumIds.has(ins.name))
+                unsupported(ins);
+            if (ins.op === 'enum_new' || ins.op === 'enum_get') {
+                const id = enumIds.get(ins.name), variant = id === undefined ? undefined : enums[id]?.variants[ins.variant];
+                if (!variant || (ins.op === 'enum_new' ? ins.hasPayload !== (variant.payload !== undefined) : ins.resultType !== variant.payload))
+                    unsupported(ins);
+            }
             if (ins.op === 'record_new' && (!recordIds.has(ins.name) || ins.fieldTypes.length < 1 || ins.fieldTypes.length > 32))
                 unsupported(ins);
             if (ins.op === 'record_get' && (!recordIds.has(ins.name) || ins.index < 0 || ins.index >= records[recordIds.get(ins.name)].fields.length))
@@ -105,6 +114,8 @@ function buildWasm(program, options = {}) {
                 delta = 1 - ins.argumentTypes.length;
             else if (ins.op === 'record_new')
                 delta = 1 - ins.fieldTypes.length;
+            else if (ins.op === 'enum_new')
+                delta = ins.hasPayload ? 0 : 1;
             const next = h + delta;
             if (next < 0)
                 throw new Error('IR stack underflow');
@@ -206,6 +217,21 @@ function buildWasm(program, options = {}) {
                     code.push(...set(top(-2)));
                     break;
                 }
+                case 'enum_new': {
+                    const base = top(ins.hasPayload ? -1 : 0), id = enumIds.get(ins.name);
+                    if (ins.hasPayload)
+                        code.push(...get(base));
+                    code.push(0x41, ...signedPositive(id), 0x41, ...signedPositive(ins.variant), ...position(ins.loc), 0x10, ...u32(imports.indexOf(ins.hasPayload ? 'enum_new1' : 'enum_new0')), ...set(base));
+                    break;
+                }
+                case 'enum_tag': {
+                    code.push(...get(top(-1)), 0x41, ...signedPositive(enumIds.get(ins.name)), ...position(ins.loc), 0x10, ...u32(imports.indexOf('enum_tag')), ...set(top(-1)));
+                    break;
+                }
+                case 'enum_get': {
+                    code.push(...get(top(-1)), 0x41, ...signedPositive(enumIds.get(ins.name)), 0x41, ...signedPositive(ins.variant), ...position(ins.loc), 0x10, ...u32(imports.indexOf('enum_get')), ...set(top(-1)));
+                    break;
+                }
                 case 'record_new': {
                     const count = ins.fieldTypes.length, base = top(-count), id = recordIds.get(ins.name);
                     for (let n = 0; n < count; n++)
@@ -286,14 +312,21 @@ function buildWasm(program, options = {}) {
             signatureTypes.push(type([...Array(n).fill(F64), I32, I32], [F64]));
         }
     }
+    const enumTypes = [];
+    if (enums.length) {
+        for (const parameters of [[I32, I32, I32], [F64, I32, I32, I32], [F64, I32, I32], [F64, I32, I32, I32]]) {
+            enumTypes.push(signatureTypes.length);
+            signatureTypes.push(type(parameters, [F64]));
+        }
+    }
     const functionTypes = program.functions.map(fn => { const idx = signatureTypes.length; signatureTypes.push(type(fn.params.map(() => F64), [F64])); return idx; });
     const types = section(1, vec(signatureTypes));
-    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...(usesF64Array ? [1, 1, 0, 5] : []), ...recordTypes];
+    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...(usesF64Array ? [1, 1, 0, 5] : []), ...recordTypes, ...enumTypes];
     const imported = section(2, vec(imports.map((n, i) => [...name('vibe'), ...name(n), 0x00, ...u32(importTypes[i])])));
     const funcs = section(3, vec(functionTypes.map(idx => u32(idx))));
     const exports = section(7, vec([[...name('main'), 0x00, ...u32(functionIndices.get('main'))], ...program.functions.map(fn => [...name(`vibe_${fn.name}`), 0x00, ...u32(functionIndices.get(fn.name))])]));
     const bodies = section(10, vec(program.functions.map(fn => { const body = emitFunction(fn); return [...u32(body.length), ...body]; })));
-    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result, ...(fn.params.includes('f64_array') ? { entry: fn.loc } : {}) })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}) };
+    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result, ...(fn.params.includes('f64_array') ? { entry: fn.loc } : {}) })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}), ...(enums.length ? { enums: enums.map(d => ({ name: d.name, variants: d.variants.map(v => ({ name: v.name, ...(v.payload !== undefined ? { payload: v.payload } : {}) })) })) } : {}) };
 }
 var host_1 = require("./host");
 Object.defineProperty(exports, "createWasmRuntime", { enumerable: true, get: function () { return host_1.createWasmRuntime; } });
