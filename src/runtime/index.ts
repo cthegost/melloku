@@ -1,5 +1,7 @@
+import { VibeRecordMap } from './record-map';
+import { callMap } from './map-call';
 import { VibeRecordVector } from './record-vector';
-import { isVectorCall } from '../compiler';
+import { isVectorCall,isMapCall } from '../compiler';
 import { callVector } from './vector-call';
 import { VibeEnum } from './enum';
 import { VibeRecord } from './record';
@@ -10,7 +12,7 @@ import { Expr, Fn, Location, Program, Stmt, VibeError, displayType } from '../co
 import { check, knownExpressionTypes } from '../compiler/check';
 import { standardSignatures } from '../stdlib/signatures';
 export type ImmutableValue = number | boolean | string | VibeRecord<ImmutableValue> | VibeEnum<ImmutableValue>;
-export type Value = ImmutableValue | VibeIntArray | VibeF64Array | VibeRecordVector<VibeRecord<ImmutableValue>>;
+export type Value = ImmutableValue | VibeIntArray | VibeF64Array | VibeRecordVector<VibeRecord<ImmutableValue>> | VibeRecordMap<VibeRecord<ImmutableValue>,string>;
 export function isImmutableValue(v:Value):v is ImmutableValue {
   return typeof v==='number'||typeof v==='string'||typeof v==='boolean'||v instanceof VibeRecord||v instanceof VibeEnum;
 }
@@ -25,6 +27,7 @@ export function run(program:Program, natives:ReadonlyMap<string,NativeFunction>,
   const fallback:Location={file:'<input>',line:1,column:1};
   let depth=0;
   function call(name:string,args:Value[],loc:Location):Value {
+    if(isMapCall(name))return callMap(name,args,loc,budget);
     if(isVectorCall(name))return callVector(name,args,loc,budget);
     const decl=records.get(name);
     if(decl){if(args.length!==decl.fields.length||!args.every(isImmutableValue))throw new VibeError(loc,'Invalid record constructor arguments');

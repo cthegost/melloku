@@ -12,14 +12,18 @@ export type RecordVectorType = `vec:${string}`;
 export const recordVectorType=(name:string):RecordVectorType=>`vec:${name}`;
 export function isRecordVectorType(type:VibeType):type is RecordVectorType{return type.startsWith("vec:");}
 export function isVectorCall(name:string):boolean{return name.startsWith("vec::")&&/^vec::(?:new<[A-Za-z_][A-Za-z0-9_]*>|len|push|get|set|pop)$/.test(name);}
-export type VibeType = 'int' | 'f64' | 'bool' | 'string' | 'int_array' | 'f64_array' | RecordType | EnumType | RecordVectorType;
+export type RecordMapType = `map:${string}`;
+export const recordMapType=(name:string):RecordMapType=>`map:${name}`;
+export function isRecordMapType(type:VibeType):type is RecordMapType{return type.startsWith("map:");}
+export function isMapCall(name:string):boolean{return name.startsWith("map::")&&/^map::(?:new<[A-Za-z_][A-Za-z0-9_]*>|len|has|index|get|set|get_at|set_at|key_at)$/.test(name);}
+export type VibeType = 'int' | 'f64' | 'bool' | 'string' | 'int_array' | 'f64_array' | RecordType | EnumType | RecordVectorType | RecordMapType;
 export type EnumDecl = {name:string;variants:{name:string;payload?:VibeType;loc:Location}[];loc:Location};
 export type RecordDecl = {name:string; fields:Parameter[]; loc:Location};
 export const recordType=(name:string):RecordType=>`record:${name}`;
 export function isRecordType(type:VibeType):type is RecordType {return type.startsWith('record:');}
 export const enumType=(name:string):EnumType=>`enum:${name}`;
 export function isEnumType(type:VibeType):type is EnumType {return type.startsWith('enum:');}
-export function displayType(type:VibeType):string {return isRecordVectorType(type)?`vec<${type.slice(4)}>`:isRecordType(type)?type.slice(7):isEnumType(type)?type.slice(5):type;}
+export function displayType(type:VibeType):string {return isRecordMapType(type)?`map<${type.slice(4)}>`:isRecordVectorType(type)?`vec<${type.slice(4)}>`:isRecordType(type)?type.slice(7):isEnumType(type)?type.slice(5):type;}
 export type Parameter = { name: string; type: VibeType; loc: Location };
 export type Fn = { name: string; params: Parameter[]; result: VibeType; body: Stmt[]; loc: Location };
 export type Program = { functions: Fn[]; records?:RecordDecl[]; enums?:EnumDecl[] };
@@ -92,6 +96,7 @@ class Parser {
     const loc=this.expect('fn').loc; const name=this.id().text; this.expect('('); const params: Parameter[]=[]; if ((this.peek().kind === 'string' || this.peek().text !== ')')) { do { const param=this.id(); this.expect(':'); params.push({name:param.text,type:this.type(),loc:param.loc}); } while (this.match(',')); } this.expect(')'); this.expect(':'); const result=this.type(); functions.push({name,params,result,body:this.block(),loc}); } return {imports,functions,...(records.length?{records}:{}),...(enums.length?{enums}:{})}; }
   private type(): VibeType { const t=this.peek(); if(t.kind!=='id')throw new VibeError(t.loc,`Expected type, got '${t.text}'`); this.take();
     if(t.text==='int'||t.text==='f64'||t.text==='bool'||t.text==='string'||t.text==='int_array'||t.text==='f64_array')return t.text;
+    if(t.text==='map'&&this.match('<')){const name=this.id().text;this.expect('>');return recordMapType(name);}
     if(t.text==='vec'&&this.match('<')){const name=this.id().text;this.expect('>');return recordVectorType(name);}
     return recordType(t.text);
   }
@@ -140,7 +145,7 @@ class Parser {
   private primary():Expr { const t=this.peek(); if (this.match('(')) { const e=this.expr(); this.expect(')'); return e; } if (t.kind === 'string') { this.take(); return {kind:'literal',value:t.text,loc:t.loc}; } if(t.kind==='f64'){this.take();const value=Number(t.text);if(!Number.isFinite(value))throw new VibeError(t.loc,'f64 literal out of range');return {kind:'literal',literalType:'f64',value,loc:t.loc};} if (t.kind === 'int') { this.take(); const value=Number(t.text); if (!Number.isSafeInteger(value)) throw new VibeError(t.loc,'Integer literal out of range'); return {kind:'literal',value,loc:t.loc}; } if (this.match('true')) return {kind:'literal',value:true,loc:t.loc}; if (this.match('false')) return {kind:'literal',value:false,loc:t.loc}; let name=this.id().text;
     if(this.peek().text===':'&&this.peek(1).text===':'){
       this.take();this.take();const member=this.id();name+='::'+member.text;
-      if(name==='vec::new'&&this.match('<')){name+='<'+this.id().text+'>';this.expect('>');}
+      if((name==='vec::new'||name==='map::new')&&this.match('<')){name+='<'+this.id().text+'>';this.expect('>');}
       if(this.peek().kind!=='symbol'||this.peek().text!=='(')throw new VibeError(member.loc,'Expected a qualified function call');
     }
     if (!this.match('(')) return {kind:'var',name,loc:t.loc}; const args: Expr[]=[]; if ((this.peek().kind === 'string' || this.peek().text !== ')')) { do { args.push(this.expr()); } while (this.match(',')); } this.expect(')'); return {kind:'call',name,args,loc:t.loc}; }

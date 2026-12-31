@@ -1,0 +1,868 @@
+{
+  "method": "Linux cold elapsed and child peak RSS (ru_maxrss; target startup included, wrapper startup excluded). Same warmed fixture/cache, one warm pass, seven rotated paired blocks. Old source is verified dev11 linear vector, new source dev12 balanced index; bucket contents, parsing, output and defaults unchanged on these common-domain fixtures. Node and Rust hash-index controls omit guest limits; Node reads whole file, Rust streams. No native Melloku text execution. In a separate untimed run, count actual source-step calls with host meter; compare entire output.",
+  "node": "v24.24.0",
+  "rust": "rustc 1.85.1 (4eb161250 2025-03-15)",
+  "os": "linux x64",
+  "grouped": [
+    {
+      "rows": 4096,
+      "groups": 8,
+      "distribution": "uniform",
+      "hot_rows": 430,
+      "bytes": 53760,
+      "sha256": "789c36efde497d530e6f4534aa6c0224030822b347bc19c877642f699bb45204",
+      "report_sha256": "8c01f36b6a70ceca6a89ee74ec72f68e85e212dd9fbef410e11cf9ff0082ec01",
+      "source_steps": {
+        "linear": 121402,
+        "indexed": 66400
+      },
+      "wins": {
+        "cli-run": 4,
+        "portable": 5
+      },
+      "p50_ms": {
+        "dev11-linear-cli-run": 501.857,
+        "dev12-index-cli-run": 496.817,
+        "dev11-linear-portable": 227.544,
+        "dev12-index-portable": 238.274,
+        "node-hash-control": 221.678,
+        "rust-hash-control": 4.691
+      },
+      "p50_peak_rss_kib": {
+        "dev11-linear-cli-run": 54000,
+        "dev12-index-cli-run": 54876,
+        "dev11-linear-portable": 53664,
+        "dev12-index-portable": 54724,
+        "node-hash-control": 43844,
+        "rust-hash-control": 8192
+      },
+      "samples": {
+        "dev11-linear-cli-run": [
+          {
+            "ms": 359.662,
+            "peak_rss_kib": 54040
+          },
+          {
+            "ms": 413.906,
+            "peak_rss_kib": 53308
+          },
+          {
+            "ms": 501.857,
+            "peak_rss_kib": 54404
+          },
+          {
+            "ms": 548.06,
+            "peak_rss_kib": 53340
+          },
+          {
+            "ms": 616.641,
+            "peak_rss_kib": 54000
+          },
+          {
+            "ms": 462.281,
+            "peak_rss_kib": 55688
+          },
+          {
+            "ms": 556.752,
+            "peak_rss_kib": 53072
+          }
+        ],
+        "dev12-index-cli-run": [
+          {
+            "ms": 542.785,
+            "peak_rss_kib": 54104
+          },
+          {
+            "ms": 424.373,
+            "peak_rss_kib": 54632
+          },
+          {
+            "ms": 496.817,
+            "peak_rss_kib": 56068
+          },
+          {
+            "ms": 542.613,
+            "peak_rss_kib": 54876
+          },
+          {
+            "ms": 488.585,
+            "peak_rss_kib": 55020
+          },
+          {
+            "ms": 669.334,
+            "peak_rss_kib": 54500
+          },
+          {
+            "ms": 308.288,
+            "peak_rss_kib": 56140
+          }
+        ],
+        "dev11-linear-portable": [
+          {
+            "ms": 216.2,
+            "peak_rss_kib": 53976
+          },
+          {
+            "ms": 220.945,
+            "peak_rss_kib": 53664
+          },
+          {
+            "ms": 389.943,
+            "peak_rss_kib": 52352
+          },
+          {
+            "ms": 227.544,
+            "peak_rss_kib": 54396
+          },
+          {
+            "ms": 225.482,
+            "peak_rss_kib": 52744
+          },
+          {
+            "ms": 229.975,
+            "peak_rss_kib": 55056
+          },
+          {
+            "ms": 355.939,
+            "peak_rss_kib": 52244
+          }
+        ],
+        "dev12-index-portable": [
+          {
+            "ms": 203.726,
+            "peak_rss_kib": 54300
+          },
+          {
+            "ms": 238.274,
+            "peak_rss_kib": 55204
+          },
+          {
+            "ms": 366.917,
+            "peak_rss_kib": 52468
+          },
+          {
+            "ms": 258.514,
+            "peak_rss_kib": 54724
+          },
+          {
+            "ms": 201.378,
+            "peak_rss_kib": 56716
+          },
+          {
+            "ms": 198.8,
+            "peak_rss_kib": 54236
+          },
+          {
+            "ms": 264.451,
+            "peak_rss_kib": 57544
+          }
+        ],
+        "node-hash-control": [
+          {
+            "ms": 221.678,
+            "peak_rss_kib": 43844
+          },
+          {
+            "ms": 196.424,
+            "peak_rss_kib": 44612
+          },
+          {
+            "ms": 338.358,
+            "peak_rss_kib": 43592
+          },
+          {
+            "ms": 360.49,
+            "peak_rss_kib": 44488
+          },
+          {
+            "ms": 141.396,
+            "peak_rss_kib": 43332
+          },
+          {
+            "ms": 114.758,
+            "peak_rss_kib": 43976
+          },
+          {
+            "ms": 269.715,
+            "peak_rss_kib": 43588
+          }
+        ],
+        "rust-hash-control": [
+          {
+            "ms": 6.983,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.051,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 5.415,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.691,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.335,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 3.655,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 5.2,
+            "peak_rss_kib": 8192
+          }
+        ]
+      }
+    },
+    {
+      "rows": 4096,
+      "groups": 64,
+      "distribution": "uniform",
+      "hot_rows": 55,
+      "bytes": 55284,
+      "sha256": "97ce9cfe38894916eb35ebf7fecc1206b3cb2eee59ef1575ade0eb6ca7f4f1b3",
+      "report_sha256": "24d71525368b8472366a78b4c2550b7a84af838b361d113087ec5565aadd598f",
+      "source_steps": {
+        "linear": 509745,
+        "indexed": 66657
+      },
+      "wins": {
+        "cli-run": 7,
+        "portable": 6
+      },
+      "p50_ms": {
+        "dev11-linear-cli-run": 748.537,
+        "dev12-index-cli-run": 561.259,
+        "dev11-linear-portable": 338.598,
+        "dev12-index-portable": 215.904,
+        "node-hash-control": 225.702,
+        "rust-hash-control": 3.074
+      },
+      "p50_peak_rss_kib": {
+        "dev11-linear-cli-run": 55292,
+        "dev12-index-cli-run": 57868,
+        "dev11-linear-portable": 52304,
+        "dev12-index-portable": 52160,
+        "node-hash-control": 44104,
+        "rust-hash-control": 8192
+      },
+      "samples": {
+        "dev11-linear-cli-run": [
+          {
+            "ms": 744.856,
+            "peak_rss_kib": 56428
+          },
+          {
+            "ms": 748.537,
+            "peak_rss_kib": 54476
+          },
+          {
+            "ms": 615.281,
+            "peak_rss_kib": 56480
+          },
+          {
+            "ms": 977.007,
+            "peak_rss_kib": 54664
+          },
+          {
+            "ms": 1144.816,
+            "peak_rss_kib": 55292
+          },
+          {
+            "ms": 963.872,
+            "peak_rss_kib": 54688
+          },
+          {
+            "ms": 489.108,
+            "peak_rss_kib": 56808
+          }
+        ],
+        "dev12-index-cli-run": [
+          {
+            "ms": 383.592,
+            "peak_rss_kib": 56344
+          },
+          {
+            "ms": 711.238,
+            "peak_rss_kib": 58980
+          },
+          {
+            "ms": 561.259,
+            "peak_rss_kib": 56636
+          },
+          {
+            "ms": 764.865,
+            "peak_rss_kib": 57868
+          },
+          {
+            "ms": 428.345,
+            "peak_rss_kib": 59832
+          },
+          {
+            "ms": 612.357,
+            "peak_rss_kib": 58136
+          },
+          {
+            "ms": 453.668,
+            "peak_rss_kib": 56428
+          }
+        ],
+        "dev11-linear-portable": [
+          {
+            "ms": 265.754,
+            "peak_rss_kib": 52404
+          },
+          {
+            "ms": 210.308,
+            "peak_rss_kib": 51540
+          },
+          {
+            "ms": 399.667,
+            "peak_rss_kib": 52304
+          },
+          {
+            "ms": 269.842,
+            "peak_rss_kib": 52856
+          },
+          {
+            "ms": 338.598,
+            "peak_rss_kib": 52504
+          },
+          {
+            "ms": 528.724,
+            "peak_rss_kib": 51512
+          },
+          {
+            "ms": 433.481,
+            "peak_rss_kib": 51796
+          }
+        ],
+        "dev12-index-portable": [
+          {
+            "ms": 215.904,
+            "peak_rss_kib": 53024
+          },
+          {
+            "ms": 157.933,
+            "peak_rss_kib": 55756
+          },
+          {
+            "ms": 202.568,
+            "peak_rss_kib": 52160
+          },
+          {
+            "ms": 359.987,
+            "peak_rss_kib": 52668
+          },
+          {
+            "ms": 281.01,
+            "peak_rss_kib": 51936
+          },
+          {
+            "ms": 195.231,
+            "peak_rss_kib": 52100
+          },
+          {
+            "ms": 362.733,
+            "peak_rss_kib": 51760
+          }
+        ],
+        "node-hash-control": [
+          {
+            "ms": 271.916,
+            "peak_rss_kib": 45384
+          },
+          {
+            "ms": 143.636,
+            "peak_rss_kib": 44232
+          },
+          {
+            "ms": 150.742,
+            "peak_rss_kib": 44232
+          },
+          {
+            "ms": 274.652,
+            "peak_rss_kib": 44104
+          },
+          {
+            "ms": 249.931,
+            "peak_rss_kib": 43720
+          },
+          {
+            "ms": 225.702,
+            "peak_rss_kib": 43680
+          },
+          {
+            "ms": 220.183,
+            "peak_rss_kib": 44100
+          }
+        ],
+        "rust-hash-control": [
+          {
+            "ms": 3.074,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.42,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.153,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 3.222,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.591,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.267,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 8.516,
+            "peak_rss_kib": 8192
+          }
+        ]
+      }
+    },
+    {
+      "rows": 4096,
+      "groups": 256,
+      "distribution": "uniform",
+      "hot_rows": 14,
+      "bytes": 57770,
+      "sha256": "1e7428404bee1a275d356792d3a1e17447b3d609e910d09bd761bf117bbd1233",
+      "report_sha256": "46ee41ab6bf508f8c413d7dbee284b3de8bdade523bfc0dbea1b572277d320dd",
+      "source_steps": {
+        "linear": 1853539,
+        "indexed": 67555
+      },
+      "wins": {
+        "cli-run": 7,
+        "portable": 5
+      },
+      "p50_ms": {
+        "dev11-linear-cli-run": 1975.942,
+        "dev12-index-cli-run": 618.449,
+        "dev11-linear-portable": 402.687,
+        "dev12-index-portable": 329.588,
+        "node-hash-control": 253.699,
+        "rust-hash-control": 2.689
+      },
+      "p50_peak_rss_kib": {
+        "dev11-linear-cli-run": 55140,
+        "dev12-index-cli-run": 58752,
+        "dev11-linear-portable": 52016,
+        "dev12-index-portable": 54092,
+        "node-hash-control": 43976,
+        "rust-hash-control": 8192
+      },
+      "samples": {
+        "dev11-linear-cli-run": [
+          {
+            "ms": 1055.371,
+            "peak_rss_kib": 55712
+          },
+          {
+            "ms": 1218.659,
+            "peak_rss_kib": 57576
+          },
+          {
+            "ms": 1261.514,
+            "peak_rss_kib": 54416
+          },
+          {
+            "ms": 2196.753,
+            "peak_rss_kib": 54596
+          },
+          {
+            "ms": 2154.716,
+            "peak_rss_kib": 54972
+          },
+          {
+            "ms": 1975.942,
+            "peak_rss_kib": 55140
+          },
+          {
+            "ms": 2275.089,
+            "peak_rss_kib": 55384
+          }
+        ],
+        "dev12-index-cli-run": [
+          {
+            "ms": 618.449,
+            "peak_rss_kib": 58828
+          },
+          {
+            "ms": 427.245,
+            "peak_rss_kib": 59380
+          },
+          {
+            "ms": 501.331,
+            "peak_rss_kib": 59620
+          },
+          {
+            "ms": 642.985,
+            "peak_rss_kib": 58560
+          },
+          {
+            "ms": 412.968,
+            "peak_rss_kib": 57924
+          },
+          {
+            "ms": 1180.857,
+            "peak_rss_kib": 57880
+          },
+          {
+            "ms": 768.938,
+            "peak_rss_kib": 58752
+          }
+        ],
+        "dev11-linear-portable": [
+          {
+            "ms": 374.981,
+            "peak_rss_kib": 52280
+          },
+          {
+            "ms": 268.694,
+            "peak_rss_kib": 52372
+          },
+          {
+            "ms": 527.815,
+            "peak_rss_kib": 52016
+          },
+          {
+            "ms": 345.29,
+            "peak_rss_kib": 52192
+          },
+          {
+            "ms": 402.687,
+            "peak_rss_kib": 51996
+          },
+          {
+            "ms": 929.261,
+            "peak_rss_kib": 51148
+          },
+          {
+            "ms": 611.118,
+            "peak_rss_kib": 51908
+          }
+        ],
+        "dev12-index-portable": [
+          {
+            "ms": 215.949,
+            "peak_rss_kib": 54436
+          },
+          {
+            "ms": 359.615,
+            "peak_rss_kib": 55256
+          },
+          {
+            "ms": 232.034,
+            "peak_rss_kib": 55624
+          },
+          {
+            "ms": 372.836,
+            "peak_rss_kib": 53792
+          },
+          {
+            "ms": 258.693,
+            "peak_rss_kib": 54092
+          },
+          {
+            "ms": 502.396,
+            "peak_rss_kib": 52812
+          },
+          {
+            "ms": 329.588,
+            "peak_rss_kib": 53572
+          }
+        ],
+        "node-hash-control": [
+          {
+            "ms": 141.642,
+            "peak_rss_kib": 44100
+          },
+          {
+            "ms": 201.291,
+            "peak_rss_kib": 39620
+          },
+          {
+            "ms": 253.699,
+            "peak_rss_kib": 43976
+          },
+          {
+            "ms": 284.828,
+            "peak_rss_kib": 39876
+          },
+          {
+            "ms": 367.354,
+            "peak_rss_kib": 43848
+          },
+          {
+            "ms": 232.117,
+            "peak_rss_kib": 43976
+          },
+          {
+            "ms": 357.658,
+            "peak_rss_kib": 44616
+          }
+        ],
+        "rust-hash-control": [
+          {
+            "ms": 2.689,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.539,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.262,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.057,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.432,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.421,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 2.304,
+            "peak_rss_kib": 8192
+          }
+        ]
+      }
+    },
+    {
+      "rows": 4096,
+      "groups": 64,
+      "distribution": "hot-90-percent",
+      "hot_rows": 3057,
+      "bytes": 74527,
+      "sha256": "b92cf5652ff19ba3c9d20d6eb4c33ae7661a6776aaf93d876a0b4f9224eb22f6",
+      "report_sha256": "cc34b3d32fa4d1fed20266e63727de9aef908017a329df6a4b2982fe54d91450",
+      "source_steps": {
+        "linear": 123469,
+        "indexed": 66657
+      },
+      "wins": {
+        "cli-run": 5,
+        "portable": 2
+      },
+      "p50_ms": {
+        "dev11-linear-cli-run": 742.927,
+        "dev12-index-cli-run": 597.824,
+        "dev11-linear-portable": 349.475,
+        "dev12-index-portable": 418.379,
+        "node-hash-control": 192.381,
+        "rust-hash-control": 4.765
+      },
+      "p50_peak_rss_kib": {
+        "dev11-linear-cli-run": 54000,
+        "dev12-index-cli-run": 57224,
+        "dev11-linear-portable": 52068,
+        "dev12-index-portable": 52680,
+        "node-hash-control": 44104,
+        "rust-hash-control": 8192
+      },
+      "samples": {
+        "dev11-linear-cli-run": [
+          {
+            "ms": 839.551,
+            "peak_rss_kib": 52908
+          },
+          {
+            "ms": 452.656,
+            "peak_rss_kib": 55372
+          },
+          {
+            "ms": 408.209,
+            "peak_rss_kib": 54000
+          },
+          {
+            "ms": 878.214,
+            "peak_rss_kib": 54300
+          },
+          {
+            "ms": 957.017,
+            "peak_rss_kib": 51628
+          },
+          {
+            "ms": 742.927,
+            "peak_rss_kib": 51800
+          },
+          {
+            "ms": 313.963,
+            "peak_rss_kib": 56052
+          }
+        ],
+        "dev12-index-cli-run": [
+          {
+            "ms": 570.499,
+            "peak_rss_kib": 55160
+          },
+          {
+            "ms": 679.543,
+            "peak_rss_kib": 57336
+          },
+          {
+            "ms": 374.605,
+            "peak_rss_kib": 58448
+          },
+          {
+            "ms": 373.848,
+            "peak_rss_kib": 57224
+          },
+          {
+            "ms": 713.133,
+            "peak_rss_kib": 56084
+          },
+          {
+            "ms": 597.824,
+            "peak_rss_kib": 56416
+          },
+          {
+            "ms": 751.831,
+            "peak_rss_kib": 58736
+          }
+        ],
+        "dev11-linear-portable": [
+          {
+            "ms": 362.892,
+            "peak_rss_kib": 51924
+          },
+          {
+            "ms": 530.79,
+            "peak_rss_kib": 51344
+          },
+          {
+            "ms": 222.957,
+            "peak_rss_kib": 55896
+          },
+          {
+            "ms": 267.82,
+            "peak_rss_kib": 57788
+          },
+          {
+            "ms": 447.855,
+            "peak_rss_kib": 52068
+          },
+          {
+            "ms": 349.475,
+            "peak_rss_kib": 51600
+          },
+          {
+            "ms": 308.071,
+            "peak_rss_kib": 56088
+          }
+        ],
+        "dev12-index-portable": [
+          {
+            "ms": 475.566,
+            "peak_rss_kib": 55112
+          },
+          {
+            "ms": 229.962,
+            "peak_rss_kib": 52808
+          },
+          {
+            "ms": 331.078,
+            "peak_rss_kib": 53704
+          },
+          {
+            "ms": 549.984,
+            "peak_rss_kib": 52400
+          },
+          {
+            "ms": 522.323,
+            "peak_rss_kib": 51768
+          },
+          {
+            "ms": 418.379,
+            "peak_rss_kib": 52596
+          },
+          {
+            "ms": 204.889,
+            "peak_rss_kib": 52680
+          }
+        ],
+        "node-hash-control": [
+          {
+            "ms": 170.333,
+            "peak_rss_kib": 44488
+          },
+          {
+            "ms": 207.096,
+            "peak_rss_kib": 45896
+          },
+          {
+            "ms": 203.571,
+            "peak_rss_kib": 39748
+          },
+          {
+            "ms": 200.187,
+            "peak_rss_kib": 45508
+          },
+          {
+            "ms": 192.381,
+            "peak_rss_kib": 43848
+          },
+          {
+            "ms": 121.818,
+            "peak_rss_kib": 44104
+          },
+          {
+            "ms": 105.653,
+            "peak_rss_kib": 39752
+          }
+        ],
+        "rust-hash-control": [
+          {
+            "ms": 2.156,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 6.508,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.765,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 4.659,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 5.485,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 11.494,
+            "peak_rss_kib": 8192
+          },
+          {
+            "ms": 3.681,
+            "peak_rss_kib": 8192
+          }
+        ]
+      }
+    }
+  ]
+}

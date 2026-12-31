@@ -1,3 +1,8 @@
+# dev.12: deterministic indexed record maps
+
+- String-key `map<Record>` with first-seen stable slots, bounded AVL lookup/insert and exact immutable nominal values. Caps on key length and distinct entries; cumulative logical entry charge. No deletion, map equality, mutable nested fields or native map exports.
+- Indexed frame report preserves the previous output and bucket structure. [Matched cold CLI/portable measurements, exact fuel audit and portability limits](docs/record-maps.md).
+
 # dev.11: bounded record vectors and grouped report
 
 - Contextual `vec<Record>` type, `vec::new<Record>(optional_capacity)`, len/get/set/push/pop, mutable vector aliasing with immutable nominal values. Capacity bounded at 1,000,000; geometric growth paid cumulatively, no unchecked host handle escape.

@@ -1,8 +1,10 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enumType = exports.recordType = exports.recordVectorType = exports.VibeError = void 0;
+exports.enumType = exports.recordType = exports.recordMapType = exports.recordVectorType = exports.VibeError = void 0;
 exports.isRecordVectorType = isRecordVectorType;
 exports.isVectorCall = isVectorCall;
+exports.isRecordMapType = isRecordMapType;
+exports.isMapCall = isMapCall;
 exports.isRecordType = isRecordType;
 exports.isEnumType = isEnumType;
 exports.displayType = displayType;
@@ -18,13 +20,17 @@ const recordVectorType = (name) => `vec:${name}`;
 exports.recordVectorType = recordVectorType;
 function isRecordVectorType(type) { return type.startsWith("vec:"); }
 function isVectorCall(name) { return name.startsWith("vec::") && /^vec::(?:new<[A-Za-z_][A-Za-z0-9_]*>|len|push|get|set|pop)$/.test(name); }
+const recordMapType = (name) => `map:${name}`;
+exports.recordMapType = recordMapType;
+function isRecordMapType(type) { return type.startsWith("map:"); }
+function isMapCall(name) { return name.startsWith("map::") && /^map::(?:new<[A-Za-z_][A-Za-z0-9_]*>|len|has|index|get|set|get_at|set_at|key_at)$/.test(name); }
 const recordType = (name) => `record:${name}`;
 exports.recordType = recordType;
 function isRecordType(type) { return type.startsWith('record:'); }
 const enumType = (name) => `enum:${name}`;
 exports.enumType = enumType;
 function isEnumType(type) { return type.startsWith('enum:'); }
-function displayType(type) { return isRecordVectorType(type) ? `vec<${type.slice(4)}>` : isRecordType(type) ? type.slice(7) : isEnumType(type) ? type.slice(5) : type; }
+function displayType(type) { return isRecordMapType(type) ? `map<${type.slice(4)}>` : isRecordVectorType(type) ? `vec<${type.slice(4)}>` : isRecordType(type) ? type.slice(7) : isEnumType(type) ? type.slice(5) : type; }
 const keywords = new Set(['import', 'fn', 'let', 'return', 'if', 'else', 'while', 'true', 'false', 'int', 'bool', 'string', 'int_array']);
 function lex(source, file) {
     const tokens = [];
@@ -211,6 +217,11 @@ class Parser {
         this.take();
         if (t.text === 'int' || t.text === 'f64' || t.text === 'bool' || t.text === 'string' || t.text === 'int_array' || t.text === 'f64_array')
             return t.text;
+        if (t.text === 'map' && this.match('<')) {
+            const name = this.id().text;
+            this.expect('>');
+            return (0, exports.recordMapType)(name);
+        }
         if (t.text === 'vec' && this.match('<')) {
             const name = this.id().text;
             this.expect('>');
@@ -356,7 +367,7 @@ class Parser {
             this.take();
             const member = this.id();
             name += '::' + member.text;
-            if (name === 'vec::new' && this.match('<')) {
+            if ((name === 'vec::new' || name === 'map::new') && this.match('<')) {
                 name += '<' + this.id().text + '>';
                 this.expect('>');
             }

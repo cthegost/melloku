@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.12: a bounded string-key record map.** `map<Clip>` preserves insertion order and uses a deterministic balanced index rather than a guest linear scan or an uncontrolled hash collision chain. Checked index/get/set and stable insertion slots work in AST/IR/portable WASM. The [indexed clip report](docs/record-maps.md) is verified against the previous vector report on identical inputs. No native map/text ABI or general generic system.
+
 **Dev.11: typed growable collections.** `vec<Frame>` holds immutable records with checked get/set/push/pop/len, optional initial capacity, cumulative allocation accounting and the existing fuel/cancel contract. The two-module [grouped clip report](docs/record-vectors.md) processes an unknown number of CSV-like TSV groups without parallel arrays. AST/IR/portable WASM, not native AOT or a general generic type system.
 
 **Dev.10: write a real streaming command-line tool.** Typed results now carry application records; `io::has_line()` distinguishes EOF from invalid input, `text::find` returns a Unicode scalar offset, and `--input FILE` grants bounded, buffered read access to a single file. Try `node dist/src/cli.js run examples/frame-report/main.mku --input examples/frame-report/frames.tsv`. Interpreted and portable WASM; C17 text apps are not supported. [Example, measurements and remaining gaps](docs/application-core.md).

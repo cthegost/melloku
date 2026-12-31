@@ -5,6 +5,7 @@ exports.runWasm = runWasm;
 const conversion_1 = require("../runtime/conversion");
 const enum_1 = require("../runtime/enum");
 const f64_array_1 = require("../runtime/f64-array");
+const record_map_1 = require("../runtime/record-map");
 const record_vector_1 = require("../runtime/record-vector");
 const record_1 = require("../runtime/record");
 const int_array_1 = require("../runtime/int-array");
@@ -34,6 +35,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
     const strings = [...artifact.strings], literalCount = strings.length;
     const records = [];
     const descriptors = artifact.records ?? [];
+    const maps = [];
     const vectors = [];
     const enumValues = [], enumDescriptors = artifact.enums ?? [];
     let depth = 1, active = false;
@@ -164,6 +166,28 @@ function createWasmRuntime(artifact, write, readLine, options) {
     vibe.vec_set_v1 = (a, i, v, id) => { const aVec = vector(a, id); (0, record_vector_1.vectorValue)(aVec, records[v], loc(id)); return aVec.set(i, v, loc(id), budget); };
     vibe.vec_push_v1 = (a, v, id) => { const aVec = vector(a, id); (0, record_vector_1.vectorValue)(aVec, records[v], loc(id)); return aVec.push(v, loc(id), budget); };
     vibe.vec_pop_v1 = (a, id) => vector(a, id).pop(loc(id), budget);
+    function recordMap(handle, id) {
+        const m = maps[handle];
+        if (!m)
+            throw new diagnostics_1.VibeError(loc(id), 'Invalid map access');
+        return m;
+    }
+    vibe.map_new_v1 = (recordId, id) => {
+        const rec = descriptors[recordId];
+        if (!rec)
+            throw new diagnostics_1.VibeError(loc(id), 'Invalid map record type');
+        const m = new record_map_1.VibeRecordMap(rec.name, loc(id), budget), handle = maps.length;
+        maps.push(m);
+        return handle;
+    };
+    vibe.map_length_v1 = (a, id) => recordMap(a, id).length(loc(id), budget);
+    vibe.map_index_v1 = (a, key, id) => recordMap(a, id).index(text(key), loc(id), budget);
+    vibe.map_has_v1 = (a, key, id) => Number(recordMap(a, id).index(text(key), loc(id), budget) >= 0);
+    vibe.map_get_v1 = (a, key, id) => recordMap(a, id).get(text(key), loc(id), budget);
+    vibe.map_set_v1 = (a, key, v, id) => { const m = recordMap(a, id); (0, record_map_1.mapValue)(m, records[v], loc(id)); return m.set(text(key), key, v, loc(id), budget); };
+    vibe.map_get_at_v1 = (a, i, id) => recordMap(a, id).getAt(i, loc(id), budget);
+    vibe.map_set_at_v1 = (a, i, v, id) => { const m = recordMap(a, id); (0, record_map_1.mapValue)(m, records[v], loc(id)); return m.setAt(i, v, loc(id), budget); };
+    vibe.map_key_at_v1 = (a, i, id) => recordMap(a, id).keyAt(i, loc(id), budget);
     const module = new WebAssembly.Module(artifact.bytes);
     // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.
     if (!WebAssembly.Module.imports(module).some(i => i.kind === 'function' && i.module === 'vibe' && i.name === 'step_v1'))
@@ -248,6 +272,7 @@ function createWasmRuntime(artifact, write, readLine, options) {
             arrays.length = 0;
             records.length = 0;
             vectors.length = 0;
+            maps.length = 0;
             f64Arrays.length = 0;
             enumValues.length = 0;
             strings.length = literalCount;

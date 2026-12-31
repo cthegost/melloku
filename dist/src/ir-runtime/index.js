@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runIR = runIR;
+const map_call_1 = require("../runtime/map-call");
 const compiler_1 = require("../compiler");
 const vector_call_1 = require("../runtime/vector-call");
 const enum_1 = require("../runtime/enum");
@@ -61,6 +62,8 @@ function runIR(program, natives, options) {
     }
     let depth = 0;
     function call(name, args, loc) {
+        if ((0, compiler_1.isMapCall)(name))
+            return (0, map_call_1.callMap)(name, args, loc, budget);
         if ((0, compiler_1.isVectorCall)(name))
             return (0, vector_call_1.callVector)(name, args, loc, budget);
         const native = natives.get(name);

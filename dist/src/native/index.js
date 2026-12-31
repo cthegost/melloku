@@ -82,6 +82,8 @@ function emitNativeC(program, entryName, options = {}) {
         unsupported(start.f.loc, 'enums are not supported by native AOT yet; use WASM');
     if (!bulk && [start.f.result, ...start.f.params].includes('f64_array'))
         unsupported(start.f.loc, 'f64_array is not supported by native AOT yet; use WASM');
+    if ([start.f.result, ...start.f.params].some(t => t.startsWith('map:')))
+        unsupported(start.f.loc, 'record maps are not supported by native AOT; use WASM');
     if ([start.f.result, ...start.f.params].some(t => t.startsWith('vec:')))
         unsupported(start.f.loc, 'record vectors are not supported by native AOT; use WASM');
     if ([start.f.result, ...start.f.params].some(t => t.startsWith('record:')))
@@ -113,6 +115,8 @@ function emitNativeC(program, entryName, options = {}) {
             unsupported(f.loc, 'enums are not supported by native AOT yet; use WASM');
         if (!bulk && [...f.params, ...f.locals, f.result].includes('f64_array'))
             unsupported(f.loc, 'f64_array is not supported by native AOT yet; use WASM');
+        if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('map:')))
+            unsupported(f.loc, 'record maps are not supported by native AOT; use WASM');
         if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('vec:')))
             unsupported(f.loc, 'record vectors are not supported by native AOT; use WASM');
         if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('record:')))
@@ -134,6 +138,8 @@ function emitNativeC(program, entryName, options = {}) {
             if ((ins.op === 'binary' || ins.op === 'unary') && (!types.has(ins.operandType) || !types.has(ins.resultType) || (ins.operandType === 'int_array' || ins.operandType === 'f64_array')))
                 unsupported(ins.loc, 'operator on ' + ins.operandType);
             if (ins.op === 'call') {
+                if (ins.name.startsWith('map::'))
+                    unsupported(ins.loc, 'record maps are not supported by native AOT; use WASM');
                 if (ins.name.startsWith('vec::'))
                     unsupported(ins.loc, 'record vectors are not supported by native AOT; use WASM');
                 if (ins.name === 'io::has_line')

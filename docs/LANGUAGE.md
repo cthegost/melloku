@@ -102,3 +102,7 @@ Use `while(io::has_line()){let line=read_line(); ...}` when the row count is unk
 ## Growable record vector (dev.11)
 
 `let frames=vec::new<Frame>(); vec::push(frames,Frame("Intro",16));` creates a typed mutable slot collection. `vec<Frame>` works in function parameters/results; `vec::get` and `vec::pop` return immutable Frame values. `vec::set` replaces a slot with the exact same nominal type; `vec::len` is O(1). Optional initial capacity avoids repeated buffer growth; it is not the length. Assignments share the vector reference. See the [complete grouped report and resource contract](record-vectors.md).
+
+## Indexed record map (dev.12)
+
+`let clips=map::new<Clip>(); map::set(clips,"Intro",Clip(...));` creates a case-sensitive map of immutable records. `map::index(clips,"Intro")` returns the stable slot (or -1). After lookup, `map::get_at`/ `map::set_at` use the slot without another key search. `map::key_at` preserves first insertion order. `map::get` traps on missing keys; use `map::has` or `map::index` first. Both key/slot writes require the exact declared record type. See [resource contract and measured application](record-maps.md).

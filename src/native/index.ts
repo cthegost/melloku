@@ -74,6 +74,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   if(!start)throw new Error('AOT requires an exported '+(bulk?'f64_array function with one f64_array argument: ':'int function with int arguments: ')+entryName);
   if([start.f.result,...start.f.params].some(t=>t.startsWith('enum:')))unsupported(start.f.loc,'enums are not supported by native AOT yet; use WASM');
   if(!bulk&&[start.f.result,...start.f.params].includes('f64_array'))unsupported(start.f.loc,'f64_array is not supported by native AOT yet; use WASM');
+  if([start.f.result,...start.f.params].some(t=>t.startsWith('map:')))unsupported(start.f.loc,'record maps are not supported by native AOT; use WASM');
   if([start.f.result,...start.f.params].some(t=>t.startsWith('vec:')))unsupported(start.f.loc,'record vectors are not supported by native AOT; use WASM');
   if([start.f.result,...start.f.params].some(t=>t.startsWith('record:')))unsupported(start.f.loc,'records are not supported by native AOT yet; use WASM');
   if(!bulk&&[start.f.result,...start.f.params].includes('f64'))unsupported(start.f.loc,'the native public entry still requires int arguments and result; f64 is supported internally');
@@ -92,6 +93,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     if(f.locals.length>MAX_FRAME_VALUES)limit(f.loc,'too many locals');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('enum:')))unsupported(f.loc,'enums are not supported by native AOT yet; use WASM');
     if(!bulk&&[...f.params,...f.locals,f.result].includes('f64_array'))unsupported(f.loc,'f64_array is not supported by native AOT yet; use WASM');
+    if([...f.params,...f.locals,f.result].some(t=>t.startsWith('map:')))unsupported(f.loc,'record maps are not supported by native AOT; use WASM');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('vec:')))unsupported(f.loc,'record vectors are not supported by native AOT; use WASM');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('record:')))unsupported(f.loc,'records are not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].includes('f64'))hasFloat=true;
@@ -105,6 +107,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       if(ins.op==='const'&&!types.has(ins.type))unsupported(ins.loc,'string literal');
       if((ins.op==='binary'||ins.op==='unary')&&(!types.has(ins.operandType)||!types.has(ins.resultType)||(ins.operandType==='int_array'||ins.operandType==='f64_array')))unsupported(ins.loc,'operator on '+ins.operandType);
       if(ins.op==='call'){
+        if(ins.name.startsWith('map::'))unsupported(ins.loc,'record maps are not supported by native AOT; use WASM');
         if(ins.name.startsWith('vec::'))unsupported(ins.loc,'record vectors are not supported by native AOT; use WASM');
         if(ins.name==='io::has_line')unsupported(ins.loc,'text input is not supported by native AOT; use WASM');
         if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('enum:')))unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');

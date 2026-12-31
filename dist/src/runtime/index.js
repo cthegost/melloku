@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.isImmutableValue = isImmutableValue;
 exports.run = run;
+const map_call_1 = require("./map-call");
 const compiler_1 = require("../compiler");
 const vector_call_1 = require("./vector-call");
 const enum_1 = require("./enum");
@@ -49,6 +50,8 @@ function run(program, natives, options) {
     const fallback = { file: '<input>', line: 1, column: 1 };
     let depth = 0;
     function call(name, args, loc) {
+        if ((0, compiler_1.isMapCall)(name))
+            return (0, map_call_1.callMap)(name, args, loc, budget);
         if ((0, compiler_1.isVectorCall)(name))
             return (0, vector_call_1.callVector)(name, args, loc, budget);
         const decl = records.get(name);

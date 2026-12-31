@@ -67,7 +67,7 @@ function check(program, builtins, fallback) {
             if (names.has(field.name))
                 throw new index_1.VibeError(field.loc, `Duplicate field '${field.name}'`, 'MK_TYPE');
             names.add(field.name);
-            if (field.type === 'int_array' || field.type === 'f64_array' || (0, index_1.isRecordVectorType)(field.type))
+            if (field.type === 'int_array' || field.type === 'f64_array' || (0, index_1.isRecordVectorType)(field.type) || (0, index_1.isRecordMapType)(field.type))
                 throw new index_1.VibeError(field.loc, 'Record fields must be immutable values, not mutable arrays', 'MK_TYPE');
         }
         const r = (0, index_1.recordType)(decl.name), v = (0, index_1.recordVectorType)(decl.name);
@@ -85,12 +85,14 @@ function check(program, builtins, fallback) {
             if (names.has(v.name))
                 throw new index_1.VibeError(v.loc, `Duplicate variant '${v.name}'`, 'MK_TYPE');
             names.add(v.name);
-            if (v.payload === 'int_array' || v.payload === 'f64_array' || v.payload !== undefined && (0, index_1.isRecordVectorType)(v.payload))
+            if (v.payload === 'int_array' || v.payload === 'f64_array' || v.payload !== undefined && ((0, index_1.isRecordVectorType)(v.payload) || (0, index_1.isRecordMapType)(v.payload)))
                 throw new index_1.VibeError(v.loc, 'Enum payload must be immutable, not a mutable array', 'MK_TYPE');
         }
         enums.set(decl.name, decl);
     }
     function known(type, loc) {
+        if ((0, index_1.isRecordMapType)(type) && !records.has(type.slice(4)))
+            throw new index_1.VibeError(loc, `Unknown record type '${type.slice(4)}' in map`, 'MK_TYPE');
         if ((0, index_1.isRecordVectorType)(type) && !records.has(type.slice(4)))
             throw new index_1.VibeError(loc, `Unknown record type '${type.slice(4)}' in vector`, 'MK_TYPE');
         if (((0, index_1.isRecordType)(type) && !records.has((0, index_1.displayType)(type))) || ((0, index_1.isEnumType)(type) && !enums.has((0, index_1.displayType)(type))))
@@ -173,6 +175,28 @@ function check(program, builtins, fallback) {
                 return field.type;
             }
             case 'call': {
+                if ((0, index_1.isMapCall)(e.name)) {
+                    if (e.name.startsWith('map::new<')) {
+                        const type = (0, index_1.recordMapType)(e.name.slice(9, -1));
+                        known(type, e.loc);
+                        if (e.args.length !== 0)
+                            throw new index_1.VibeError(e.loc, `Function '${e.name}' expects 0 arguments, got ${e.args.length}`, 'MK_TYPE');
+                        return type;
+                    }
+                    const type = e.args[0] ? expression(e.args[0], scope) : undefined;
+                    if (type === undefined || !(0, index_1.isRecordMapType)(type))
+                        throw new index_1.VibeError(e.loc, `Function '${e.name}' expects a typed record map`, 'MK_TYPE');
+                    known(type, e.loc);
+                    const record = (0, index_1.recordType)(type.slice(4));
+                    const sig = e.name === 'map::len' ? { params: [type], result: 'int' } : e.name === 'map::index' ? { params: [type, 'string'], result: 'int' } : e.name === 'map::has' ? { params: [type, 'string'], result: 'bool' } :
+                        e.name === 'map::get' ? { params: [type, 'string'], result: record } : e.name === 'map::set' ? { params: [type, 'string', record], result: record } : e.name === 'map::key_at' ? { params: [type, 'int'], result: 'string' } :
+                            e.name === 'map::get_at' ? { params: [type, 'int'], result: record } : { params: [type, 'int', record], result: record };
+                    if (sig.params.length !== e.args.length)
+                        throw new index_1.VibeError(e.loc, `Function '${e.name}' expects ${sig.params.length} arguments, got ${e.args.length}`, 'MK_TYPE');
+                    for (let i = 1; i < sig.params.length; i++)
+                        expect(expression(e.args[i], scope), sig.params[i], e.loc);
+                    return sig.result;
+                }
                 if ((0, index_1.isVectorCall)(e.name) && !e.name.startsWith('vec::new<')) {
                     const type = e.args[0] ? expression(e.args[0], scope) : undefined;
                     if (type === undefined || !(0, index_1.isRecordVectorType)(type))
@@ -217,6 +241,8 @@ function check(program, builtins, fallback) {
                     expect(right, left, e.loc);
                     if (left === 'int_array' || left === 'f64_array' || (0, index_1.isRecordVectorType)(left))
                         throw new index_1.VibeError(e.loc, 'Array equality is not supported');
+                    if ((0, index_1.isRecordMapType)(left))
+                        throw new index_1.VibeError(e.loc, 'Map equality is not supported', 'MK_TYPE');
                     if ((0, index_1.isRecordType)(left))
                         throw new index_1.VibeError(e.loc, 'Record equality is not supported; compare fields', 'MK_TYPE');
                     if ((0, index_1.isEnumType)(left))
