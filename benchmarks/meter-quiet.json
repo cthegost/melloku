@@ -1,0 +1,22 @@
+{
+  "mode": "inline-quiet",
+  "workload": "exact one RMS batch of 4096 samples; instrumented, no timing",
+  "value": 0.57739826868975,
+  "counts": {
+    "f64_array_length": 1,
+    "f64_array_get": 4096,
+    "enter": 4096,
+    "exit": 4096,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "maxSteps": 30000,
+  "sqrtFlag": 1,
+  "sqrtFuel": "9514",
+  "remainingAtSqrt": 9514,
+  "resetAfter": {
+    "flag": 0,
+    "fuel": "0"
+  },
+  "wasmBytes": 1856
+}

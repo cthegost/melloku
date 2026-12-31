@@ -5,6 +5,8 @@ exports.wasmBuildOptionsFromEnv = wasmBuildOptionsFromEnv;
 exports.buildWasm = buildWasm;
 const compiler_1 = require("../compiler");
 const limits_1 = require("../runtime/limits");
+const structure_1 = require("./structure");
+const linear_buffer_1 = require("./linear-buffer");
 const originalImports = ['add', 'sub', 'mul', 'div', 'rem', 'neg', 'print', 'print_bool', 'print_string', 'concat', 'string_eq', 'read_line', 'enter', 'exit', 'parse_int', 'to_string_int', 'to_string_bool', 'is_int', 'string_length', 'string_slice', 'int_array_new', 'int_array_length', 'int_array_get', 'int_array_set', 'step_v1'];
 function u32(n) { const out = []; do {
     let b = n % 128;
@@ -25,19 +27,31 @@ function type(params, result) { return [0x60, ...vec(params.map(x => [x])), ...v
 const F64 = 0x7c, I32 = 0x7f;
 /** Build-time selection only. Both modes share exactly the same runtime checks and ABI. */
 function wasmBuildOptionsFromEnv(env) {
-    const option = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_ARITHMETIC');
-    if (option === undefined)
-        return {};
-    const { name, value } = option;
-    if (value !== 'inline' && value !== 'host')
-        throw new RangeError(name + ' must be inline or host');
-    return { integerArithmetic: value };
+    const option = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_ARITHMETIC'), flow = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_CONTROL_FLOW'), meter = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_METER'), buffer = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_BUFFER');
+    const arithmetic = option?.value, control = flow?.value, mode = meter?.value, storage = buffer?.value;
+    if (arithmetic !== undefined && arithmetic !== 'inline' && arithmetic !== 'host')
+        throw new RangeError(option.name + ' must be inline or host');
+    if (control !== undefined && control !== 'dispatch' && control !== 'structured')
+        throw new RangeError(flow.name + ' must be dispatch or structured');
+    if (mode !== undefined && mode !== 'host' && mode !== 'inline')
+        throw new RangeError(meter.name + ' must be host or inline');
+    if (storage !== undefined && storage !== 'host' && storage !== 'linear')
+        throw new RangeError(buffer.name + ' must be host or linear');
+    return { ...(arithmetic === undefined ? {} : { integerArithmetic: arithmetic }), ...(control === undefined ? {} : { controlFlow: control }), ...(mode === undefined ? {} : { meter: mode }), ...(storage === undefined ? {} : { buffer: storage }) };
 }
 function buildWasm(program, options = {}) {
     const arithmeticMode = options.integerArithmetic ?? 'inline';
     if (arithmeticMode !== 'inline' && arithmeticMode !== 'host')
         throw new RangeError('Invalid WASM integer arithmetic mode');
     const inlineArithmetic = arithmeticMode === 'inline';
+    const control = options.controlFlow ?? 'dispatch';
+    if (control !== 'dispatch' && control !== 'structured')
+        throw new RangeError('Invalid WASM control flow mode');
+    const flowReport = { structured: [], fallback: [] };
+    const meter = options.meter ?? 'host';
+    if (meter !== 'host' && meter !== 'inline')
+        throw new RangeError('Invalid WASM meter mode');
+    const inlineMeter = meter === 'inline';
     if (program.meteringVersion !== 1)
         throw new Error('Rebuild unmetered VIBE IR');
     const main = program.functions.find(fn => fn.name === 'main');
@@ -50,13 +64,19 @@ function buildWasm(program, options = {}) {
         fn.code.some(i => i.op === 'const' && i.type === 'f64' || (i.op === 'binary' || i.op === 'unary') && i.operandType === 'f64' || i.op === 'call' && (i.resultType === 'f64' || i.argumentTypes.includes('f64'))));
     const usesF64Array = program.functions.some(fn => [...fn.params, ...fn.locals, fn.result].includes('f64_array') ||
         fn.code.some(i => i.op === 'call' && (i.resultType === 'f64_array' || i.argumentTypes.includes('f64_array'))));
+    const buffer = options.buffer ?? 'host';
+    if (buffer !== 'host' && buffer !== 'linear')
+        throw new RangeError('Invalid WASM buffer mode');
+    const linearBuffer = buffer === 'linear' && usesF64Array;
     const records = program.records ?? [], recordIds = new Map(records.map((d, i) => [d.name, i]));
     const counts = [...new Set(program.functions.flatMap(fn => fn.code.filter((i) => i.op === 'record_new').map(i => i.fieldTypes.length)))].sort((a, b) => a - b);
     const numberImports = usesFloat ? [...originalImports, 'f64_rem', 'f64_to_int', 'f64_from_int', 'f64_sqrt', 'f64_is_finite'] : originalImports;
     const arrayImports = usesF64Array ? [...numberImports, 'f64_array_new', 'f64_array_length', 'f64_array_get', 'f64_array_set'] : numberImports;
     const recordImports = records.length ? [...arrayImports, 'record_get', ...counts.map(n => 'record_new_' + n)] : arrayImports;
     const enums = program.enums ?? [], enumIds = new Map(enums.map((d, i) => [d.name, i]));
-    const imports = enums.length ? [...recordImports, 'enum_new0', 'enum_new1', 'enum_tag', 'enum_get'] : recordImports;
+    const enumImports = enums.length ? [...recordImports, 'enum_new0', 'enum_new1', 'enum_tag', 'enum_get'] : recordImports;
+    const probeImports = options.countDispatch ? [...enumImports, 'dispatch_probe'] : enumImports;
+    const imports = inlineMeter ? [...probeImports, 'step_exhausted_v1'] : probeImports;
     const locations = [];
     const strings = [];
     const functionIndices = new Map(program.functions.map((fn, i) => [fn.name, imports.length + i]));
@@ -137,17 +157,36 @@ function buildWasm(program, options = {}) {
         const get = (slot) => [0x20, ...u32(slot)];
         const set = (slot) => [0x21, ...u32(slot)];
         const setPc = (index) => [0x41, ...signedPositive(index), ...set(pc)];
-        code.push(0x03, 0x40); // loop
-        for (let i = 0; i < main.code.length; i++) {
+        const plan = control === 'structured' ? (0, structure_1.structuredRegions)(main) : undefined;
+        if (control === 'structured')
+            (plan ? flowReport.structured : flowReport.fallback).push(main.name);
+        function emitOne(i, dispatch) {
             const h = heights.get(i);
             if (h === undefined)
-                continue;
+                return;
             const ins = main.code[i];
             const top = (offset) => stackBase + h + offset;
-            code.push(...get(pc), 0x41, ...signedPositive(i), 0x46, 0x04, 0x40); // if pc == i
+            if (dispatch) {
+                if (options.countDispatch)
+                    code.push(0x10, ...u32(imports.indexOf('dispatch_probe')));
+                code.push(...get(pc), 0x41, ...signedPositive(i), 0x46, 0x04, 0x40); // if pc == i
+            }
             const step = main.steps[i];
-            if (step)
-                code.push(...position(step), 0x10, ...u32(imports.indexOf('step_v1')));
+            if (step) {
+                const pos = position(step);
+                if (inlineMeter) {
+                    // Exactly the same one-step debit, using a private fixed memory page.
+                    // Header: i32 quiet at offset 0; i64 unsigned validated fuel at offset 8.
+                    // Interruptible invocations always take the original host step path.
+                    code.push(0x41, 0, 0x28, 2, 0, 0x04, 0x40); // quiet flag
+                    code.push(0x41, 8, 0x29, 3, 0, 0x50, 0x04, 0x40); // fuel == 0
+                    code.push(...pos, 0x10, ...u32(imports.indexOf('step_exhausted_v1')), 0x00, 0x0b); // source trap; fail closed if host returns
+                    code.push(0x41, 8, 0x41, 8, 0x29, 3, 0, 0x42, 1, 0x7d, 0x37, 3, 0); // store fuel - 1
+                    code.push(0x05, ...pos, 0x10, ...u32(imports.indexOf('step_v1')), 0x0b);
+                }
+                else
+                    code.push(...pos, 0x10, ...u32(imports.indexOf('step_v1')));
+            }
             let explicitNext = false;
             switch (ins.op) {
                 case 'const': {
@@ -247,6 +286,30 @@ function buildWasm(program, options = {}) {
                     const count = ins.argumentTypes.length, base = top(-count);
                     if (ins.name === 'print')
                         code.push(...get(base), ...position(ins.loc), 0x10, ...u32(ins.argumentTypes[0] === 'bool' ? 7 : ins.argumentTypes[0] === 'string' ? 8 : 6));
+                    else if (linearBuffer && (ins.name === 'f64_array_get' || ins.name === 'f64_array_length')) {
+                        // Only the scoped incoming array owns this page slot. Runtime sets
+                        // the active flag only after a validated private snapshot, and
+                        // never for interruptible invocations. All guest alias writes still
+                        // use the original host set, on the very same backing view.
+                        const index = base + 1, valueGuard = ins.name === 'f64_array_get', pos = position(ins.loc);
+                        const length = [0x41, ...signedPositive(linear_buffer_1.LINEAR_BUFFER_LENGTH), 0x28, 2, 0, 0xb8];
+                        code.push(...get(base), 0x44, ...f64(0), 0x61, 0x41, ...signedPositive(linear_buffer_1.LINEAR_BUFFER_ACTIVE), 0x28, 2, 0, 0x71);
+                        if (valueGuard) {
+                            // Exact original bounds, including integral index, before
+                            // conversion/address arithmetic. On any failure use original
+                            // import, which reports the source location and true length.
+                            code.push(...get(index), 0x44, ...f64(0), 0x66, 0x71, ...get(index), ...length, 0x63, 0x71, ...get(index), ...get(index), 0x9d, 0x61, 0x71);
+                        }
+                        code.push(0x04, F64);
+                        if (valueGuard)
+                            code.push(...get(index), 0xab, 0x41, 3, 0x74, 0x41, ...signedPositive(linear_buffer_1.LINEAR_BUFFER_DATA), 0x6a, 0x2b, 3, 0);
+                        else
+                            code.push(...length);
+                        code.push(0x05);
+                        for (let n = 0; n < count; n++)
+                            code.push(...get(base + n));
+                        code.push(...pos, 0x10, ...u32(imports.indexOf(ins.name)), 0x0b);
+                    }
                     else if (['f64_array_new', 'f64_array_length', 'f64_array_get', 'f64_array_set'].includes(ins.name)) {
                         for (let n = 0; n < count; n++)
                             code.push(...get(base + n));
@@ -281,25 +344,72 @@ function buildWasm(program, options = {}) {
                     break;
                 }
                 case 'jump':
+                    if (!dispatch)
+                        throw new Error('Unstructured jump in region');
                     code.push(...setPc(target(ins.label)));
                     explicitNext = true;
                     break;
                 case 'jump_if_false':
                 case 'jump_if_true': {
+                    if (!dispatch)
+                        throw new Error('Unstructured branch in region');
                     code.push(...get(top(-1)), 0x44, ...f64(0), ins.op === 'jump_if_false' ? 0x61 : 0x62, 0x04, 0x40, ...setPc(target(ins.label)), 0x05, ...setPc(i + 1), 0x0b);
                     explicitNext = true;
                     break;
                 }
             }
-            if (!explicitNext)
-                code.push(...setPc(i + 1));
-            else
-                code.push(0x0c, 0x01); // jump: restart dispatch at target pc
-            code.push(0x0b); // sequential instruction falls through to the next pc check
+            if (dispatch) {
+                if (!explicitNext)
+                    code.push(...setPc(i + 1));
+                else
+                    code.push(0x0c, 0x01); // jump: restart dispatch at target pc
+                code.push(0x0b); // sequential instruction falls through to the next pc check
+            }
         }
-        code.push(0x00, 0x0b, 0x00, 0x0b); // impossible pc, end loop, unreachable, end function
+        // Structured and dispatch paths share the exact same straight-line emitter,
+        // source locations, checked imports, virtual stack slots and statement fuel.
+        function emitPlan(nodes) {
+            for (const node of nodes) {
+                if (node.kind === 'instruction') {
+                    emitOne(node.index, false);
+                    continue;
+                }
+                if (node.kind === 'if') {
+                    const h = heights.get(node.branch);
+                    if (h === undefined)
+                        continue;
+                    const op = main.code[node.branch].op;
+                    code.push(...get(stackBase + h - 1), 0x44, ...f64(0), op === 'jump_if_false' ? 0x62 : 0x61, 0x04, 0x40);
+                    emitPlan(node.yes);
+                    code.push(0x05);
+                    emitPlan(node.no);
+                    code.push(0x0b);
+                    continue;
+                }
+                if (!heights.has(node.start))
+                    continue;
+                const h = heights.get(node.branch);
+                if (h === undefined)
+                    throw new Error('Missing structured loop condition height');
+                code.push(0x02, 0x40, 0x03, 0x40); // enclosing break block and loop
+                emitPlan(node.condition);
+                code.push(...get(stackBase + h - 1), 0x44, ...f64(0), 0x61, 0x0d, 0x01); // false => break
+                emitPlan(node.body);
+                code.push(0x0c, 0x00, 0x0b, 0x0b); // repeat, end loop, end block
+            }
+        }
+        if (plan) {
+            emitPlan(plan);
+            code.push(0x00, 0x0b); // impossible checked tail, end function
+        }
+        else {
+            code.push(0x03, 0x40); // loop
+            for (let i = 0; i < main.code.length; i++)
+                emitOne(i, true);
+            code.push(0x00, 0x0b, 0x00, 0x0b); // impossible pc, end loop, unreachable, end function
+        }
         const f64Count = main.locals.length - main.params.length + maxStack + Number(inlineArithmetic);
-        const localDecl = vec([...(f64Count ? [[...u32(f64Count), F64]] : []), [...u32(1), I32]]);
+        const localDecl = vec([...(f64Count ? [[...u32(f64Count), F64]] : []), ...(plan ? [] : [[...u32(1), I32]])]);
         return [...localDecl, ...code];
     }
     const signatureTypes = [type([F64, F64, I32], [F64]), type([F64, I32], [F64]), type([I32], [F64]), type([I32], []), type([], []), type([F64, F64, F64, I32], [F64])];
@@ -321,12 +431,13 @@ function buildWasm(program, options = {}) {
     }
     const functionTypes = program.functions.map(fn => { const idx = signatureTypes.length; signatureTypes.push(type(fn.params.map(() => F64), [F64])); return idx; });
     const types = section(1, vec(signatureTypes));
-    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...(usesF64Array ? [1, 1, 0, 5] : []), ...recordTypes, ...enumTypes];
+    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...(usesF64Array ? [1, 1, 0, 5] : []), ...recordTypes, ...enumTypes, ...(options.countDispatch ? [4] : []), ...(inlineMeter ? [3] : [])];
     const imported = section(2, vec(imports.map((n, i) => [...name('vibe'), ...name(n), 0x00, ...u32(importTypes[i])])));
     const funcs = section(3, vec(functionTypes.map(idx => u32(idx))));
-    const exports = section(7, vec([[...name('main'), 0x00, ...u32(functionIndices.get('main'))], ...program.functions.map(fn => [...name(`vibe_${fn.name}`), 0x00, ...u32(functionIndices.get(fn.name))])]));
+    const memory = (inlineMeter || linearBuffer) ? section(5, vec([[0x01, ...u32(1), ...u32(1)]])) : [];
+    const exports = section(7, vec([[...name('main'), 0x00, ...u32(functionIndices.get('main'))], ...program.functions.map(fn => [...name(`vibe_${fn.name}`), 0x00, ...u32(functionIndices.get(fn.name))]), ...(inlineMeter ? [[...name('vibe_meter'), 0x02, ...u32(0)]] : []), ...(linearBuffer ? [[...name('vibe_buffer'), 0x02, ...u32(0)]] : [])]));
     const bodies = section(10, vec(program.functions.map(fn => { const body = emitFunction(fn); return [...u32(body.length), ...body]; })));
-    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result, ...(fn.params.includes('f64_array') ? { entry: fn.loc } : {}) })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}), ...(enums.length ? { enums: enums.map(d => ({ name: d.name, variants: d.variants.map(v => ({ name: v.name, ...(v.payload !== undefined ? { payload: v.payload } : {}) })) })) } : {}) };
+    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...memory, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result, ...(fn.params.includes('f64_array') ? { entry: fn.loc } : {}) })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}), ...(enums.length ? { enums: enums.map(d => ({ name: d.name, variants: d.variants.map(v => ({ name: v.name, ...(v.payload !== undefined ? { payload: v.payload } : {}) })) })) } : {}), ...(control === 'structured' ? { controlFlow: flowReport } : {}), ...(inlineMeter ? { inlineMeter: true } : {}), ...(linearBuffer ? { linearBuffer: true } : {}) };
 }
 var host_1 = require("./host");
 Object.defineProperty(exports, "createWasmRuntime", { enumerable: true, get: function () { return host_1.createWasmRuntime; } });

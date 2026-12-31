@@ -1,0 +1,20 @@
+{
+  "mode": "host",
+  "workload": "exact one RMS batch of 4096 samples; instrumented, no timing",
+  "value": 0.57739826868975,
+  "counts": {
+    "step_v1": 20486,
+    "f64_array_length": 1,
+    "f64_array_get": 4096,
+    "enter": 4096,
+    "exit": 4096,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "maxSteps": 30000,
+  "sqrtFlag": null,
+  "sqrtFuel": null,
+  "remainingAtSqrt": null,
+  "resetAfter": null,
+  "wasmBytes": 1236
+}

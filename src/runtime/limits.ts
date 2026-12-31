@@ -79,6 +79,14 @@ export class ExecutionBudget {
     if(this.signal?.aborted || (this.cancelFlag && Atomics.load(this.cancelFlag,0)!==0)) throw new VibeError(loc,'Execution cancelled');
     if(this.until!==undefined && performance.now()>=this.until) throw new VibeError(loc,'Execution deadline exceeded');
   }
+  supportsQuietFastPath():boolean { return !this.interruptible; }
+  /** Deliberately transfer remaining exact fuel to a quiet WASM instance.
+   * Any accidental subsequent host step fails closed (host remainder zero).
+   * Interactive signal/cancel/deadline runs keep the original meter. */
+  takeQuietFuel():number|undefined {
+    if(this.interruptible)return undefined;
+    const remaining=this.steps;this.steps=0;return remaining;
+  }
   step(loc:Location):void {
     if(this.interruptible)this.check(loc);
     if(this.steps===0) throw new VibeError(loc,'Execution step limit exceeded');

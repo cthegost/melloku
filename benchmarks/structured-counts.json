@@ -1,0 +1,32 @@
+{
+  "mode": "structured",
+  "workload": "one 4096-sample RMS via callF64Array with private snapshot; instrumented, no timing",
+  "value": 0.57739826868975,
+  "counts": {
+    "step_v1": 20486,
+    "f64_array_length": 1,
+    "f64_array_get": 4096,
+    "enter": 4096,
+    "exit": 4096,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "functions": [
+    {
+      "name": "square",
+      "instructions": 4,
+      "locals": 1
+    },
+    {
+      "name": "rms",
+      "instructions": 42,
+      "locals": 5
+    },
+    {
+      "name": "main",
+      "instructions": 20,
+      "locals": 1
+    }
+  ],
+  "wasmBytesWithProbe": 1258
+}

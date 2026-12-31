@@ -2,6 +2,8 @@
 
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
 
+**Dev.6:** three checked, opt-in WASM performance modes: structured control flow, exact inline fuel, and a private scoped binary64 buffer. Existing default codegen and language are unchanged. [Contracts, matched benchmarks, active/cold regressions, reproduction](docs/WASM-PERFORMANCE.md).
+
 **Dev.5:** nominal tagged enum with unit/single primitive payload, statically exhaustive match and typed binding in AST/IR/WASM; try `node dist/src/cli.js wasm examples/enum-roi.mku`. Native enum graph rejected.
 
 **Dev.4:** dense fixed-length typed `f64_array` and an opt-in single-call WASM numeric bridge with checked private buffer copy. Try `node dist/src/cli.js wasm examples/f64-array-rms.mku`. Native rejects graphs with f64_array explicitly.
@@ -87,6 +89,8 @@ The npm run vibe script remains a **local** alias. We do not install a global vi
 
 ## Performance
 
+Dev.6 WASM experiments on the same dense audio RMS kernel yielded paired quiet p50 reductions of 14.1% (structured flow), 39.1% (inline fuel), and 54.1% (private buffer) at 4096 samples in **separate runs**. Do not multiply the ratios or compare absolute timings across runs. Active cancellation/deadline modes keep their checks and showed regressions in the latter two experiments. Cold startup did not convincingly improve. Rust and JS controls lack the full Melloku VM budget and remain faster in this workload. See [the full measurements and exact opt-in contract](docs/WASM-PERFORMANCE.md).
+
 A historical matched test on a Mac M1 Pro used the same integer arithmetic kernel, input seeds, overflow checks and fuel budget for Melloku's previous VIBE S1, JavaScript and Rust controls. The original measurements and a reproduction harness are in [benchmarks/matched](benchmarks/matched/README.md).
 
 A fresh RC strict rerun on that same arm64 class of hardware (30 paired processes × 7 timed samples after 3 warm-ups, 210 per mode) measured:
@@ -115,7 +119,7 @@ npm run smoke
 npm run smoke -- --native
 ~~~
 
-The published v0.2.0 RC contained 168 regression-test definitions. This development candidate adds CLI contract checks. Two original 3D asset checks are explicitly skipped when the omitted third-party asset pack is absent; the Mac-only cross-target test is additionally skipped on Linux. No fake assets or fake passes. The previously verified private full project had 168/168 Mac tests and 167/168 Linux tests (one Mac-only skip). See [release notes](RELEASE_NOTES.md) for exact verification results and scope. The previous release had a verified macOS source build. The preceding dev.0 candidate was freshly built from its locked dependencies on Linux x64 and passed 169 of 172 tests, with 3 platform/asset skips and no failures. AST/WASM and native stock/S1 smoke passed. macOS and Windows were not rerun for this candidate.
+The published v0.2.0 RC contained 168 regression-test definitions. Dev.6 contains 233 regression-test definitions; the fresh Linux x64 full dev.6 suite passed 230 with 3 platform/asset skips and no failures. The release-specific version assertion was updated in its source and compiled test; runtime/implementation remained byte-identical to Lab05. All 22 WASM optimization groups, native stock/S1 and portable WASM/AST smoke, browser build/syntax and legacy WASM compatibility passed. Two original 3D asset checks are explicitly skipped when the omitted third-party asset pack is absent; the Mac-only cross-target test is additionally skipped on Linux. No fake assets or fake passes. The previously verified private full project had 168/168 Mac tests and 167/168 Linux tests (one Mac-only skip). See [release notes](RELEASE_NOTES.md) for exact verification results and scope. The previous release had a verified macOS source build. The preceding dev.0 candidate was freshly built from its locked dependencies on Linux x64 and passed 169 of 172 tests, with 3 platform/asset skips and no failures. AST/WASM and native stock/S1 smoke passed. macOS and Windows were not rerun for this candidate.
 
 An original asset-free Crystal Runner browser example can be built with npm run build:game after dev dependency installation. The tower defense rules/test modules are included as computation fixtures only: external models, full tower renderer, old app bundles, audio files, and website are excluded. There is no complete tower-defense app distribution.
 

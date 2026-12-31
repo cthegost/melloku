@@ -1,6 +1,8 @@
 # Roadmap
 
-0.2.0 is a candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.
+0.2.1-dev.6 is a development candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.
+
+Dev.6 includes opt-in structured WASM control lowering, exact inline fuel and a bounded private f64 array buffer. The measured quiet improvements do not justify enabling them by default; active/polling and cold must be treated separately. [Measurement details](docs/WASM-PERFORMANCE.md). Next performance hypothesis: exact call-depth counter or proven leaf specialization, then broader real workloads and deployment-side evidence.
 
 Next research / engineering tasks, not commitments:
 - Expand native support to strings, input and real main; preserve exact Unicode, limits and diagnostics.

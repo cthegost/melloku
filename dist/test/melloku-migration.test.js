@@ -30,7 +30,7 @@ function temp(t) { const root = (0, node_fs_1.mkdtempSync)((0, node_path_1.join)
     const lock = JSON.parse((0, node_fs_1.readFileSync)('package-lock.json', 'utf8'));
     node_assert_1.strict.equal(pkg.name, 'melloku');
     node_assert_1.strict.equal(pkg.private, true);
-    node_assert_1.strict.equal(pkg.version, '0.2.1-dev.5');
+    node_assert_1.strict.equal(pkg.version, '0.2.1-dev.6');
     node_assert_1.strict.equal(pkg.scripts.melloku, 'node dist/src/cli.js');
     node_assert_1.strict.equal(pkg.scripts.vibe, pkg.scripts.melloku);
     node_assert_1.strict.equal(lock.name, pkg.name);

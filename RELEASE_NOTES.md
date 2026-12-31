@@ -1,3 +1,10 @@
+# dev.6: Checked opt-in WASM performance candidates
+
+- Conservative structured control lowering with per-function fallback. Exact source steps and checked operations remain.
+- Optional inline i64 fuel and optional private scoped f64 bulk input in fixed 64KiB memory, old default host paths and bytecode preserved. Active deadline/cancel keeps prior checks and is not an optimization target for these builds.
+- Paired tests at 4096 RMS samples: 14.1%, 39.1%, 54.1% quiet p50 decreases in independent experiment series, not one compounded result; active/cold regressions and Rust/JS controls disclosed. See [contract and data](docs/WASM-PERFORMANCE.md).
+- Verified fresh Linux x64 dev.6: 230 PASS / 233 test definitions, three historical platform/asset skips, zero failures. Updated only the release-specific version assertion in test source and compiled JS from the code-identical Lab05 implementation. 22/22 targeted groups, portable, native stock/S1 and browser build/syntax; prior nine programs byte-identical in default dev.5 and all eight Lab05 mode combinations.
+
 # dev.5: Nominal tagged enum + exhaustive match
 
 - Unit or single primitive payload variants; contextual enum/match syntax, static nominal membership and exhaustive arm checking.

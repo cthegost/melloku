@@ -7,6 +7,15 @@ import { stringLength, stringSlice } from '../runtime/strings';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
 import { Location, VibeError } from '../compiler/diagnostics';
 import type { WasmArtifact } from './index';
+import { LINEAR_BUFFER_PAGE_BYTES,LINEAR_BUFFER_ACTIVE,LINEAR_BUFFER_LENGTH,LINEAR_BUFFER_DATA,LINEAR_BUFFER_CAPACITY } from './linear-buffer';
+// WASM loads little-endian. Keep the original host representation on a
+// hypothetical big-endian JS host, and avoid exotic typed-array inputs.
+const linearBufferLittleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
+function ordinaryLinearInput(input:Float64Array):boolean {
+  return linearBufferLittleEndian&&Object.getPrototypeOf(input)===Float64Array.prototype&&
+    !Object.prototype.hasOwnProperty.call(input,'length')&&!Object.prototype.hasOwnProperty.call(input,'buffer')&&
+    input.length>0&&input.length<=LINEAR_BUFFER_CAPACITY;
+}
 
 export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>void,readLine?:()=>string,options?:ExecutionOptions): {runMain:()=>number; callInt:(name:string,args:number[])=>number; callNumeric:(name:string,args:number[])=>number; callF64Array:(name:string,input:Float64Array)=>number} {
   const loc=(id:number):Location=>{ const found=artifact.locations[id]; if (!found) throw new Error(`Unknown WASM location ${id}`); return found; };
@@ -50,6 +59,8 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     enter:(id:number)=>{ if(depth>=MAX_CALL_DEPTH) throw new VibeError(loc(id),'Call depth limit exceeded'); depth++; },
     exit:()=>{ depth--; },
     step_v1:(id:number)=>budget.step(loc(id)),
+    step_exhausted_v1:(id:number)=>{throw new VibeError(loc(id),'Execution step limit exceeded');},
+    dispatch_probe:()=>{}, // lab-only counting import; normal builds never import it
     f64_rem:(a:number,b:number,_id:number)=>a%b,
     f64_to_int:(a:number,id:number)=>{budget.check(loc(id));const v=floatToInteger(a,loc(id));budget.check(loc(id));return v;},
     f64_from_int:(a:number,id:number)=>{budget.check(loc(id));const v=checked(a,id);budget.check(loc(id));return v;},
@@ -94,6 +105,16 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
   if(!WebAssembly.Module.imports(module).some(i=>i.kind==='function' && i.module==='vibe' && i.name==='step_v1'))
     throw new Error('Unmetered VIBE WASM: rebuild this artifact from source');
   const instance=new WebAssembly.Instance(module,{vibe});
+  const meterMemory=artifact.inlineMeter?instance.exports.vibe_meter:undefined;
+  if(artifact.inlineMeter&&(!(meterMemory instanceof WebAssembly.Memory)||meterMemory.buffer.byteLength!==65536))
+    throw new Error('Invalid compiled WASM meter memory');
+  const meterView=meterMemory instanceof WebAssembly.Memory?new DataView(meterMemory.buffer):undefined;
+  const bufferMemory=artifact.linearBuffer?instance.exports.vibe_buffer:undefined;
+  if(artifact.linearBuffer&&(!(bufferMemory instanceof WebAssembly.Memory)||bufferMemory.buffer.byteLength!==LINEAR_BUFFER_PAGE_BYTES))
+    throw new Error('Invalid compiled WASM private buffer memory');
+  if(meterMemory&&bufferMemory&&meterMemory!==bufferMemory)throw new Error('Invalid compiled WASM private memory layout');
+  const bufferHeader=bufferMemory instanceof WebAssembly.Memory?new DataView(bufferMemory.buffer):undefined;
+  let privateBufferLength=0;
   function validateResult(value:unknown):number { if (typeof value!=='number' || !Number.isSafeInteger(value)) throw new Error('WASM function returned an invalid int'); return Object.is(value,-0) ? 0 : value; }
   function invoke(exportName:string,args:number[],result:'int'|'f64'='int',prepareArgs?:()=>number[]):number {
     const fn=instance.exports[exportName]; if (typeof fn!=='function') throw new Error(`Missing WASM export '${exportName}'`);
@@ -101,12 +122,24 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     active=true;
     try {
       budget=new ExecutionBudget(options);
+      if(meterView){
+        const quiet=budget.takeQuietFuel();
+        meterView.setBigUint64(8,BigInt(quiet??0),true);
+        meterView.setUint32(0,quiet===undefined?0:1,true);
+      }
       const raw:unknown=fn(...(prepareArgs?prepareArgs():args));
       const value=result==='int'?validateResult(raw):raw;
       if(typeof value!=='number')throw new Error('WASM function returned an invalid f64');
       budget.check(artifact.locations[0] ?? {file:'<wasm>',line:1,column:1});
       return value;
     } finally {
+      if(meterView){meterView.setUint32(0,0,true);meterView.setBigUint64(8,0n,true);}
+      if(bufferHeader){
+        bufferHeader.setUint32(LINEAR_BUFFER_ACTIVE,0,true);bufferHeader.setUint32(LINEAR_BUFFER_LENGTH,0,true);
+        // Scrub all owned payload, even after a trap or failed copy.
+        if(privateBufferLength)new Uint8Array(bufferHeader.buffer,LINEAR_BUFFER_DATA,privateBufferLength*8).fill(0);
+        privateBufferLength=0;
+      }
       arrays.length=0; records.length=0; f64Arrays.length=0; enumValues.length=0;
       strings.length=literalCount;
       depth=1;
@@ -127,8 +160,19 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
         throw new TypeError('f64_array input must not use shared memory');
       const source=signature.entry??artifact.locations[0]??{file:'<wasm>',line:1,column:1};
       return invoke(`vibe_${name}`,[],signature.result,()=>{
-        const value=new VibeF64Array(input.length,source,budget,input),handle=f64Arrays.length;
-        f64Arrays.push(value);return [handle];
+        const handle=f64Arrays.length;
+        // Exact same allocation accounting + one private copy, only the
+        // physical backing location changes. Keep every active cancellation
+        // and deadline check in the old host-array path.
+        if(handle===0&&bufferHeader&&budget.supportsQuietFastPath()&&ordinaryLinearInput(input)){
+          const length=input.length;
+          privateBufferLength=length;
+          const storage=new Float64Array(bufferHeader.buffer,LINEAR_BUFFER_DATA,length);
+          const value=new VibeF64Array(length,source,budget,input,storage);
+          f64Arrays.push(value);
+          bufferHeader.setUint32(LINEAR_BUFFER_LENGTH,length,true);bufferHeader.setUint32(LINEAR_BUFFER_ACTIVE,1,true);
+        }else f64Arrays.push(new VibeF64Array(input.length,source,budget,input));
+        return [handle];
       });
     },
     callNumeric:(name:string,args:number[]):number=>{

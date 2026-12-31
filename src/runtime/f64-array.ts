@@ -4,15 +4,21 @@ import { Location,VibeError } from '../compiler/diagnostics';
 export const MAX_F64_ARRAY_LENGTH=1_000_000;
 export class VibeF64Array {
   private readonly values:Float64Array;
-  constructor(length:number,loc:Location,budget:ExecutionBudget,input?:Float64Array){
+  constructor(length:number,loc:Location,budget:ExecutionBudget,input?:Float64Array,ownedStorage?:Float64Array){
     if(!Number.isSafeInteger(length)||length<0||length>MAX_F64_ARRAY_LENGTH)
       throw new VibeError(loc,`f64_array length must be between 0 and ${MAX_F64_ARRAY_LENGTH}`);
     if(input&&(input.length!==length||!(input instanceof Float64Array)||
       (typeof SharedArrayBuffer!=='undefined'&&input.buffer instanceof SharedArrayBuffer)))
       throw new VibeError(loc,'Invalid f64_array input buffer');
+    // Internal WASM host optimization: the caller supplies an exclusively
+    // owned unshared view, not the public input (which is still copied).
+    if(ownedStorage&&(!input||!(ownedStorage instanceof Float64Array)||ownedStorage.length!==length||
+      ownedStorage.buffer===input.buffer||(typeof SharedArrayBuffer!=='undefined'&&ownedStorage.buffer instanceof SharedArrayBuffer)))
+      throw new VibeError(loc,'Invalid private f64_array backing');
     budget.check(loc);budget.reserve(16+length*8,loc);
     // One dense private buffer; shared inputs are never accepted.
-    this.values=input?new Float64Array(input):new Float64Array(length);
+    if(ownedStorage){ownedStorage.set(input!);this.values=ownedStorage;}
+    else this.values=input?new Float64Array(input):new Float64Array(length);
     budget.check(loc);
   }
   length():number{return this.values.length;}

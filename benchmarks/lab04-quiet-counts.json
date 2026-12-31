@@ -1,0 +1,21 @@
+{
+  "mode": "lab04-quiet",
+  "count": 4096,
+  "value": 0.57739826868975,
+  "counts": {
+    "f64_array_length": 1,
+    "f64_array_get": 4096,
+    "enter": 4096,
+    "exit": 4096,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "logicalSourceSteps": 20486,
+  "maxSteps": 100000,
+  "flagAtSqrt": 0,
+  "lenAtSqrt": 0,
+  "fuelAtSqrt": "79514",
+  "scrubbed": true,
+  "wasmBytes": 1856,
+  "fixedMemoryBytes": 65536
+}

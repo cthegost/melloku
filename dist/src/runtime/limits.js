@@ -75,6 +75,17 @@ class ExecutionBudget {
         if (this.until !== undefined && performance.now() >= this.until)
             throw new diagnostics_1.VibeError(loc, 'Execution deadline exceeded');
     }
+    supportsQuietFastPath() { return !this.interruptible; }
+    /** Deliberately transfer remaining exact fuel to a quiet WASM instance.
+     * Any accidental subsequent host step fails closed (host remainder zero).
+     * Interactive signal/cancel/deadline runs keep the original meter. */
+    takeQuietFuel() {
+        if (this.interruptible)
+            return undefined;
+        const remaining = this.steps;
+        this.steps = 0;
+        return remaining;
+    }
     step(loc) {
         if (this.interruptible)
             this.check(loc);
