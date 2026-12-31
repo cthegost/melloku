@@ -1,6 +1,6 @@
 # Melloku 0.2 language reference
 
-The [detailed specification](../SPEC.md) describes the checked semantics and ABIs. This is a compact introduction to the implemented features. Dev.6 changes no language syntax: [experimental WASM execution modes](WASM-PERFORMANCE.md) remain explicit opt-ins.
+The [detailed specification](../SPEC.md) describes the checked semantics and ABIs. This is a compact introduction to the implemented features. Dev.6 and dev.7 change no language syntax: [experimental WASM execution modes](WASM-PERFORMANCE.md) remain explicit opt-ins.
 
 ## Program and types
 

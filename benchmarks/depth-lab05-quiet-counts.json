@@ -1,0 +1,19 @@
+{
+  "mode": "lab05-quiet",
+  "count": 4096,
+  "value": 0.57739826868975,
+  "counts": {
+    "enter": 4096,
+    "exit": 4096,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "logicalSourceSteps": 20486,
+  "depthAtSqrt": 0,
+  "depthMaxAtStep": 0,
+  "flagAtSqrt": 1,
+  "fuelAtSqrt": "9514",
+  "scrubbed": true,
+  "wasmBytes": 1962,
+  "fixedMemoryBytes": 65536
+}

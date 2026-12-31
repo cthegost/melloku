@@ -7,7 +7,7 @@ import { stringLength, stringSlice } from '../runtime/strings';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
 import { Location, VibeError } from '../compiler/diagnostics';
 import type { WasmArtifact } from './index';
-import { LINEAR_BUFFER_PAGE_BYTES,LINEAR_BUFFER_ACTIVE,LINEAR_BUFFER_LENGTH,LINEAR_BUFFER_DATA,LINEAR_BUFFER_CAPACITY } from './linear-buffer';
+import { LINEAR_BUFFER_PAGE_BYTES,LINEAR_BUFFER_ACTIVE,LINEAR_BUFFER_LENGTH,LINEAR_BUFFER_DATA,LINEAR_BUFFER_CAPACITY,INLINE_DEPTH_OFFSET } from './linear-buffer';
 // WASM loads little-endian. Keep the original host representation on a
 // hypothetical big-endian JS host, and avoid exotic typed-array inputs.
 const linearBufferLittleEndian=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
@@ -60,7 +60,9 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     exit:()=>{ depth--; },
     step_v1:(id:number)=>budget.step(loc(id)),
     step_exhausted_v1:(id:number)=>{throw new VibeError(loc(id),'Execution step limit exceeded');},
-    dispatch_probe:()=>{}, // lab-only counting import; normal builds never import it
+    depth_exhausted_v1:(id:number)=>{throw new VibeError(loc(id),'Call depth limit exceeded');},
+    dispatch_probe:()=>{},
+    hot_probe:()=>{}, // lab-only counting import; normal builds never import it
     f64_rem:(a:number,b:number,_id:number)=>a%b,
     f64_to_int:(a:number,id:number)=>{budget.check(loc(id));const v=floatToInteger(a,loc(id));budget.check(loc(id));return v;},
     f64_from_int:(a:number,id:number)=>{budget.check(loc(id));const v=checked(a,id);budget.check(loc(id));return v;},
@@ -114,6 +116,12 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     throw new Error('Invalid compiled WASM private buffer memory');
   if(meterMemory&&bufferMemory&&meterMemory!==bufferMemory)throw new Error('Invalid compiled WASM private memory layout');
   const bufferHeader=bufferMemory instanceof WebAssembly.Memory?new DataView(bufferMemory.buffer):undefined;
+  const depthMemory=artifact.inlineDepth?instance.exports.vibe_depth:undefined;
+  if(artifact.inlineDepth&&(!(depthMemory instanceof WebAssembly.Memory)||depthMemory.buffer.byteLength!==LINEAR_BUFFER_PAGE_BYTES))
+    throw new Error('Invalid compiled WASM private depth memory');
+  if(depthMemory&&((meterMemory&&depthMemory!==meterMemory)||(bufferMemory&&depthMemory!==bufferMemory)))
+    throw new Error('Invalid compiled WASM private memory layout');
+  const depthHeader=depthMemory instanceof WebAssembly.Memory?new DataView(depthMemory.buffer):undefined;
   let privateBufferLength=0;
   function validateResult(value:unknown):number { if (typeof value!=='number' || !Number.isSafeInteger(value)) throw new Error('WASM function returned an invalid int'); return Object.is(value,-0) ? 0 : value; }
   function invoke(exportName:string,args:number[],result:'int'|'f64'='int',prepareArgs?:()=>number[]):number {
@@ -127,6 +135,7 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
         meterView.setBigUint64(8,BigInt(quiet??0),true);
         meterView.setUint32(0,quiet===undefined?0:1,true);
       }
+      if(depthHeader)depthHeader.setUint32(INLINE_DEPTH_OFFSET,1,true);
       const raw:unknown=fn(...(prepareArgs?prepareArgs():args));
       const value=result==='int'?validateResult(raw):raw;
       if(typeof value!=='number')throw new Error('WASM function returned an invalid f64');
@@ -134,6 +143,7 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
       return value;
     } finally {
       if(meterView){meterView.setUint32(0,0,true);meterView.setBigUint64(8,0n,true);}
+      if(depthHeader)depthHeader.setUint32(INLINE_DEPTH_OFFSET,0,true);
       if(bufferHeader){
         bufferHeader.setUint32(LINEAR_BUFFER_ACTIVE,0,true);bufferHeader.setUint32(LINEAR_BUFFER_LENGTH,0,true);
         // Scrub all owned payload, even after a trap or failed copy.

@@ -1,0 +1,17 @@
+{
+  "mode": "lab06-quiet",
+  "count": 4096,
+  "value": 0.57739826868975,
+  "counts": {
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "logicalSourceSteps": 20486,
+  "depthAtSqrt": 1,
+  "depthMaxAtStep": 0,
+  "flagAtSqrt": 1,
+  "fuelAtSqrt": "9514",
+  "scrubbed": true,
+  "wasmBytes": 2089,
+  "fixedMemoryBytes": 65536
+}

@@ -1,0 +1,18 @@
+{
+  "mode": "lab06-quiet",
+  "count": 4096,
+  "value": 0.57739826868975,
+  "counts": {
+    "source-step group": 20486,
+    "linear length guard": 1,
+    "linear f64-array get guard": 4096,
+    "inline depth enter/exit pair": 4096,
+    "f64 arithmetic": 8193,
+    "checked-int inline arithmetic guard": 4096,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "logicalFuelDebits": 20486,
+  "fuelAtSqrt": "9514",
+  "scope": "Instrumented actual WASM instruction-group counts, no elapsed-time claims; quiet memory operations: each source step flag load plus 2 i64 loads + i64 store; array guard plus address load; inline depth pair enter/exit. Hot profiles separate from benchmark."
+}

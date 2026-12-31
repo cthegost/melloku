@@ -1,8 +1,8 @@
 # Roadmap
 
-0.2.1-dev.6 is a development candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.
+0.2.1-dev.7 is a development candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.
 
-Dev.6 includes opt-in structured WASM control lowering, exact inline fuel and a bounded private f64 array buffer. The measured quiet improvements do not justify enabling them by default; active/polling and cold must be treated separately. [Measurement details](docs/WASM-PERFORMANCE.md). Next performance hypothesis: exact call-depth counter or proven leaf specialization, then broader real workloads and deployment-side evidence.
+Dev.6 includes opt-in structured WASM control lowering, exact inline fuel and a bounded private f64 array buffer. Dev.7 adds exact inline call depth and a proof-guarded bounded read-only reduction. Narrow quiet RMS approaches a native control; both file-level repeats and active/cold costs are disclosed, no default switch. [Measurement details](docs/WASM-PERFORMANCE.md). Next prioritize an actual geometry/component kernel and safe typed bulk ingress/output or native numeric/array ABI rather than an arbitrary application rewrite.
 
 Next research / engineering tasks, not commitments:
 - Expand native support to strings, input and real main; preserve exact Unicode, limits and diagnostics.

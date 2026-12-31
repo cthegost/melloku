@@ -6,6 +6,7 @@ exports.buildWasm = buildWasm;
 const compiler_1 = require("../compiler");
 const limits_1 = require("../runtime/limits");
 const structure_1 = require("./structure");
+const proven_loop_1 = require("./proven-loop");
 const linear_buffer_1 = require("./linear-buffer");
 const originalImports = ['add', 'sub', 'mul', 'div', 'rem', 'neg', 'print', 'print_bool', 'print_string', 'concat', 'string_eq', 'read_line', 'enter', 'exit', 'parse_int', 'to_string_int', 'to_string_bool', 'is_int', 'string_length', 'string_slice', 'int_array_new', 'int_array_length', 'int_array_get', 'int_array_set', 'step_v1'];
 function u32(n) { const out = []; do {
@@ -24,11 +25,11 @@ function name(value) { const bytes = [...new TextEncoder().encode(value)]; retur
 function section(id, body) { return [id, ...u32(body.length), ...body]; }
 function f64(value) { const b = new ArrayBuffer(8); new DataView(b).setFloat64(0, value, true); return [...new Uint8Array(b)]; }
 function type(params, result) { return [0x60, ...vec(params.map(x => [x])), ...vec(result.map(x => [x]))]; }
-const F64 = 0x7c, I32 = 0x7f;
+const F64 = 0x7c, I32 = 0x7f, I64 = 0x7e;
 /** Build-time selection only. Both modes share exactly the same runtime checks and ABI. */
 function wasmBuildOptionsFromEnv(env) {
-    const option = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_ARITHMETIC'), flow = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_CONTROL_FLOW'), meter = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_METER'), buffer = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_BUFFER');
-    const arithmetic = option?.value, control = flow?.value, mode = meter?.value, storage = buffer?.value;
+    const option = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_ARITHMETIC'), flow = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_CONTROL_FLOW'), meter = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_METER'), buffer = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_BUFFER'), depth = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_DEPTH'), loop = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_WASM_LOOP');
+    const arithmetic = option?.value, control = flow?.value, mode = meter?.value, storage = buffer?.value, callDepth = depth?.value, loopMode = loop?.value;
     if (arithmetic !== undefined && arithmetic !== 'inline' && arithmetic !== 'host')
         throw new RangeError(option.name + ' must be inline or host');
     if (control !== undefined && control !== 'dispatch' && control !== 'structured')
@@ -37,7 +38,11 @@ function wasmBuildOptionsFromEnv(env) {
         throw new RangeError(meter.name + ' must be host or inline');
     if (storage !== undefined && storage !== 'host' && storage !== 'linear')
         throw new RangeError(buffer.name + ' must be host or linear');
-    return { ...(arithmetic === undefined ? {} : { integerArithmetic: arithmetic }), ...(control === undefined ? {} : { controlFlow: control }), ...(mode === undefined ? {} : { meter: mode }), ...(storage === undefined ? {} : { buffer: storage }) };
+    if (callDepth !== undefined && callDepth !== 'host' && callDepth !== 'inline')
+        throw new RangeError(depth.name + ' must be host or inline');
+    if (loopMode !== undefined && loopMode !== 'checked' && loopMode !== 'proved')
+        throw new RangeError(loop.name + ' must be checked or proved');
+    return { ...(arithmetic === undefined ? {} : { integerArithmetic: arithmetic }), ...(control === undefined ? {} : { controlFlow: control }), ...(mode === undefined ? {} : { meter: mode }), ...(storage === undefined ? {} : { buffer: storage }), ...(callDepth === undefined ? {} : { depth: callDepth }), ...(loopMode === undefined ? {} : { loop: loopMode }) };
 }
 function buildWasm(program, options = {}) {
     const arithmeticMode = options.integerArithmetic ?? 'inline';
@@ -52,6 +57,14 @@ function buildWasm(program, options = {}) {
     if (meter !== 'host' && meter !== 'inline')
         throw new RangeError('Invalid WASM meter mode');
     const inlineMeter = meter === 'inline';
+    const depth = options.depth ?? 'host';
+    if (depth !== 'host' && depth !== 'inline')
+        throw new RangeError('Invalid WASM call depth mode');
+    const inlineDepth = depth === 'inline';
+    const loop = options.loop ?? 'checked';
+    if (loop !== 'checked' && loop !== 'proved')
+        throw new RangeError('Invalid WASM loop mode');
+    const loopReport = [];
     if (program.meteringVersion !== 1)
         throw new Error('Rebuild unmetered VIBE IR');
     const main = program.functions.find(fn => fn.name === 'main');
@@ -76,7 +89,9 @@ function buildWasm(program, options = {}) {
     const enums = program.enums ?? [], enumIds = new Map(enums.map((d, i) => [d.name, i]));
     const enumImports = enums.length ? [...recordImports, 'enum_new0', 'enum_new1', 'enum_tag', 'enum_get'] : recordImports;
     const probeImports = options.countDispatch ? [...enumImports, 'dispatch_probe'] : enumImports;
-    const imports = inlineMeter ? [...probeImports, 'step_exhausted_v1'] : probeImports;
+    const meterImports = inlineMeter ? [...probeImports, 'step_exhausted_v1'] : probeImports;
+    const depthImports = inlineDepth ? [...meterImports, 'depth_exhausted_v1'] : meterImports;
+    const imports = options.countHot ? [...depthImports, 'hot_probe'] : depthImports;
     const locations = [];
     const strings = [];
     const functionIndices = new Map(program.functions.map((fn, i) => [fn.name, imports.length + i]));
@@ -160,19 +175,70 @@ function buildWasm(program, options = {}) {
         const plan = control === 'structured' ? (0, structure_1.structuredRegions)(main) : undefined;
         if (control === 'structured')
             (plan ? flowReport.structured : flowReport.fallback).push(main.name);
-        function emitOne(i, dispatch) {
+        const proven = new Map();
+        if (plan && loop === 'proved' && inlineMeter && inlineDepth && linearBuffer && inlineArithmetic) {
+            function collect(nodes) {
+                for (const node of nodes) {
+                    if (node.kind === 'if') {
+                        collect(node.yes);
+                        collect(node.no);
+                    }
+                    else if (node.kind === 'loop') {
+                        const proof = (0, proven_loop_1.proveReadOnlyLoop)(program, main, node);
+                        // Canonical lowered statement loop, empty entry/body operand stack.
+                        if (proof && heights.get(node.start) === 0 && heights.get(node.branch) === 1 && heights.get(proof.body[0]) === 0) {
+                            proven.set(node.start, proof);
+                            loopReport.push({ function: main.name, loopStart: node.start, iterationCost: proof.iterationCost, exitCost: proof.exitCost });
+                        }
+                        else {
+                            collect(node.condition);
+                            collect(node.body);
+                        }
+                    }
+                }
+            }
+            collect(plan);
+        }
+        // Structured functions have no pc local. Reserve three private scratch
+        // locals only if a loop was proved. They never hold source-visible state.
+        const fastIndex = pc, fastBound = pc + 1, fastFuel = pc + 2;
+        // Diagnostic categories only; no probes in timing or normal builds.
+        function hot(kind) { if (options.countHot)
+            code.push(0x41, ...signedPositive(kind), 0x10, ...u32(imports.indexOf('hot_probe'))); }
+        function inlineLeaf(fn, base) {
+            // Planner admitted only pure, straight-line primitive f64 expressions.
+            // Preserve expression evaluation order and original IEEE operations.
+            for (const ins of fn.code) {
+                if (ins.op === 'load')
+                    code.push(...get(base + ins.slot));
+                else if (ins.op === 'const')
+                    code.push(0x44, ...f64(ins.value));
+                else if (ins.op === 'unary')
+                    code.push(0x9a);
+                else if (ins.op === 'binary') {
+                    hot(4);
+                    code.push({ '+': 0xa0, '-': 0xa1, '*': 0xa2, '/': 0xa3 }[ins.operator]);
+                }
+                else if (ins.op !== 'return')
+                    throw new Error('Unsupported proved leaf');
+            }
+        }
+        function emitOne(i, dispatch, fast) {
             const h = heights.get(i);
             if (h === undefined)
                 return;
             const ins = main.code[i];
             const top = (offset) => stackBase + h + offset;
+            if (fast?.skipLoads.has(i))
+                return;
             if (dispatch) {
                 if (options.countDispatch)
                     code.push(0x10, ...u32(imports.indexOf('dispatch_probe')));
                 code.push(...get(pc), 0x41, ...signedPositive(i), 0x46, 0x04, 0x40); // if pc == i
             }
             const step = main.steps[i];
-            if (step) {
+            if (step && !fast) {
+                hot(0);
                 const pos = position(step);
                 if (inlineMeter) {
                     // Exactly the same one-step debit, using a private fixed memory page.
@@ -232,6 +298,7 @@ function buildWasm(program, options = {}) {
                             code.push(0x44, ...f64(0), 0x61, 0xb8);
                     }
                     else if (ins.operandType === 'f64' && arithmetic >= 0) {
+                        hot(4);
                         if (arithmetic === 4)
                             code.push(...position(ins.loc), 0x10, ...u32(imports.indexOf('f64_rem')));
                         else
@@ -242,6 +309,7 @@ function buildWasm(program, options = {}) {
                         // A mathematical integer result within that range is exact in f64. Results
                         // outside it (including rounded overflow) cannot round into the safe range.
                         // Preserve both original operands for the same source-aware host error.
+                        hot(1);
                         const op = [0xa0, 0xa1, 0xa2][arithmetic];
                         code.push(op, ...set(temp), ...get(temp), 0x99, 0x44, ...f64(Number.MAX_SAFE_INTEGER), 0x65, 0x04, F64);
                         // Normalize negative zero via addition of positive zero.
@@ -284,7 +352,15 @@ function buildWasm(program, options = {}) {
                 }
                 case 'call': {
                     const count = ins.argumentTypes.length, base = top(-count);
-                    if (ins.name === 'print')
+                    if (fast?.arrayGets.has(i)) {
+                        hot(7);
+                        code.push(...get(fastIndex), 0x41, 3, 0x74, 0x41, ...signedPositive(linear_buffer_1.LINEAR_BUFFER_DATA), 0x6a, 0x2b, 3, 0);
+                    }
+                    else if (fast?.leaves.has(i)) {
+                        hot(8);
+                        inlineLeaf(fast.leaves.get(i), base);
+                    }
+                    else if (ins.name === 'print')
                         code.push(...get(base), ...position(ins.loc), 0x10, ...u32(ins.argumentTypes[0] === 'bool' ? 7 : ins.argumentTypes[0] === 'string' ? 8 : 6));
                     else if (linearBuffer && (ins.name === 'f64_array_get' || ins.name === 'f64_array_length')) {
                         // Only the scoped incoming array owns this page slot. Runtime sets
@@ -292,6 +368,7 @@ function buildWasm(program, options = {}) {
                         // never for interruptible invocations. All guest alias writes still
                         // use the original host set, on the very same backing view.
                         const index = base + 1, valueGuard = ins.name === 'f64_array_get', pos = position(ins.loc);
+                        hot(valueGuard ? 2 : 5);
                         const length = [0x41, ...signedPositive(linear_buffer_1.LINEAR_BUFFER_LENGTH), 0x28, 2, 0, 0xb8];
                         code.push(...get(base), 0x44, ...f64(0), 0x61, 0x41, ...signedPositive(linear_buffer_1.LINEAR_BUFFER_ACTIVE), 0x28, 2, 0, 0x71);
                         if (valueGuard) {
@@ -334,11 +411,26 @@ function buildWasm(program, options = {}) {
                         code.push(...get(base), ...position(ins.loc), 0x10, ...u32(imports.indexOf(builtin[ins.name])));
                     }
                     else {
-                        code.push(...position(ins.loc), 0x10, ...u32(12));
+                        const pos = position(ins.loc);
+                        if (inlineDepth) {
+                            hot(3);
+                            // Exact source-call depth, including root at one. Use the same
+                            // limit and source location as the trusted JS enter import;
+                            // original enter/exit never poll or charge source fuel.
+                            const address = [0x41, ...signedPositive(linear_buffer_1.INLINE_DEPTH_OFFSET)], load = [...address, 0x28, 2, 0];
+                            code.push(...load, 0x45, ...load, 0x41, ...signedPositive(limits_1.MAX_CALL_DEPTH), 0x4f, 0x72, 0x04, 0x40, ...pos, 0x10, ...u32(imports.indexOf('depth_exhausted_v1')), 0x00, 0x0b, ...address, ...load, 0x41, 1, 0x6a, 0x36, 2, 0);
+                        }
+                        else
+                            code.push(...pos, 0x10, ...u32(12));
                         for (let n = 0; n < count; n++)
                             code.push(...get(base + n));
                         code.push(0x10, ...u32(functionIndices.get(ins.name)));
-                        code.push(0x10, ...u32(13));
+                        if (inlineDepth) {
+                            const address = [0x41, ...signedPositive(linear_buffer_1.INLINE_DEPTH_OFFSET)];
+                            code.push(...address, ...address, 0x28, 2, 0, 0x41, 1, 0x6b, 0x36, 2, 0);
+                        }
+                        else
+                            code.push(0x10, ...u32(13));
                     }
                     code.push(...set(base));
                     break;
@@ -366,8 +458,41 @@ function buildWasm(program, options = {}) {
                 code.push(0x0b); // sequential instruction falls through to the next pc check
             }
         }
-        // Structured and dispatch paths share the exact same straight-line emitter,
-        // source locations, checked imports, virtual stack slots and statement fuel.
+        function emitCheckedLoop(node) {
+            const h = heights.get(node.branch);
+            if (h === undefined)
+                throw new Error('Missing structured loop condition height');
+            code.push(0x02, 0x40, 0x03, 0x40);
+            emitPlan(node.condition);
+            code.push(...get(stackBase + h - 1), 0x44, ...f64(0), 0x61, 0x0d, 0x01);
+            emitPlan(node.body);
+            code.push(0x0c, 0x00, 0x0b, 0x0b);
+        }
+        function emitProvenLoop(node, proof) {
+            const i = get(proof.indexSlot), n = get(proof.boundSlot), a = get(proof.arraySlot);
+            const load32 = (offset) => [0x41, ...signedPositive(offset), 0x28, 2, 0];
+            const fuelLoad = [0x41, 8, 0x29, 3, 0];
+            // No original locals, memory or fuel changed before ALL guards. Numeric
+            // guards are safe comparisons even when inactive/invalid; conversion is
+            // inside the guard. If it fails, execute original loop at original step.
+            code.push(0x02, 0x40, ...load32(0), ...load32(linear_buffer_1.LINEAR_BUFFER_ACTIVE), 0x71, ...a, 0x44, ...f64(0), 0x61, 0x71, ...i, 0x44, ...f64(0), 0x66, 0x71, ...i, ...n, 0x63, 0x71, ...n, ...load32(linear_buffer_1.LINEAR_BUFFER_LENGTH), 0xb8, 0x65, 0x71, ...load32(linear_buffer_1.LINEAR_BUFFER_LENGTH), 0x41, ...signedPositive(linear_buffer_1.LINEAR_BUFFER_CAPACITY), 0x4d, 0x71, ...i, ...i, 0x9d, 0x61, 0x71, ...n, ...n, 0x9d, 0x61, 0x71);
+            if (proof.leaves.size)
+                code.push(...load32(linear_buffer_1.INLINE_DEPTH_OFFSET), 0x41, 0, 0x4b, 0x71, ...load32(linear_buffer_1.INLINE_DEPTH_OFFSET), 0x41, ...signedPositive(limits_1.MAX_CALL_DEPTH), 0x49, 0x71);
+            code.push(0x04, 0x40, ...i, 0xab, ...set(fastIndex), ...n, 0xab, ...set(fastBound), ...get(fastBound), ...get(fastIndex), 0x6b, 0xad, 0x42, ...signedPositive(proof.iterationCost), 0x7e, 0x42, ...signedPositive(proof.exitCost), 0x7c, ...set(fastFuel));
+            // Enough i64 fuel for every iteration including pure leaf steps and the
+            // final false condition. If not enough, preserve exact failure priority
+            // and source location by running the original loop without any debit.
+            code.push(...fuelLoad, ...get(fastFuel), 0x5a, 0x04, 0x40, 0x41, 8, ...fuelLoad, ...get(fastFuel), 0x7d, 0x37, 3, 0);
+            hot(6);
+            code.push(0x03, 0x40);
+            for (const index of proof.body)
+                emitOne(index, false, proof);
+            code.push(...get(fastIndex), 0x41, 1, 0x6a, ...set(fastIndex), ...get(fastIndex), ...get(fastBound), 0x49, 0x0d, 0x00, 0x0b, ...get(fastIndex), 0xb8, ...set(proof.indexSlot), 0x0c, 0x02, 0x0b, 0x0b);
+            // Outer block skipped only on proven success; all other paths retain
+            // original source locals, fuel, callbacks, checked errors and polling.
+            emitCheckedLoop(node);
+            code.push(0x0b);
+        }
         function emitPlan(nodes) {
             for (const node of nodes) {
                 if (node.kind === 'instruction') {
@@ -388,14 +513,11 @@ function buildWasm(program, options = {}) {
                 }
                 if (!heights.has(node.start))
                     continue;
-                const h = heights.get(node.branch);
-                if (h === undefined)
-                    throw new Error('Missing structured loop condition height');
-                code.push(0x02, 0x40, 0x03, 0x40); // enclosing break block and loop
-                emitPlan(node.condition);
-                code.push(...get(stackBase + h - 1), 0x44, ...f64(0), 0x61, 0x0d, 0x01); // false => break
-                emitPlan(node.body);
-                code.push(0x0c, 0x00, 0x0b, 0x0b); // repeat, end loop, end block
+                const proof = proven.get(node.start);
+                if (proof)
+                    emitProvenLoop(node, proof);
+                else
+                    emitCheckedLoop(node);
             }
         }
         if (plan) {
@@ -409,7 +531,7 @@ function buildWasm(program, options = {}) {
             code.push(0x00, 0x0b, 0x00, 0x0b); // impossible pc, end loop, unreachable, end function
         }
         const f64Count = main.locals.length - main.params.length + maxStack + Number(inlineArithmetic);
-        const localDecl = vec([...(f64Count ? [[...u32(f64Count), F64]] : []), ...(plan ? [] : [[...u32(1), I32]])]);
+        const localDecl = vec([...(f64Count ? [[...u32(f64Count), F64]] : []), ...(plan ? [] : [[...u32(1), I32]]), ...(proven.size ? [[...u32(2), I32], [...u32(1), I64]] : [])]);
         return [...localDecl, ...code];
     }
     const signatureTypes = [type([F64, F64, I32], [F64]), type([F64, I32], [F64]), type([I32], [F64]), type([I32], []), type([], []), type([F64, F64, F64, I32], [F64])];
@@ -431,13 +553,13 @@ function buildWasm(program, options = {}) {
     }
     const functionTypes = program.functions.map(fn => { const idx = signatureTypes.length; signatureTypes.push(type(fn.params.map(() => F64), [F64])); return idx; });
     const types = section(1, vec(signatureTypes));
-    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...(usesF64Array ? [1, 1, 0, 5] : []), ...recordTypes, ...enumTypes, ...(options.countDispatch ? [4] : []), ...(inlineMeter ? [3] : [])];
+    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : []), ...(usesF64Array ? [1, 1, 0, 5] : []), ...recordTypes, ...enumTypes, ...(options.countDispatch ? [4] : []), ...(inlineMeter ? [3] : []), ...(inlineDepth ? [3] : []), ...(options.countHot ? [3] : [])];
     const imported = section(2, vec(imports.map((n, i) => [...name('vibe'), ...name(n), 0x00, ...u32(importTypes[i])])));
     const funcs = section(3, vec(functionTypes.map(idx => u32(idx))));
-    const memory = (inlineMeter || linearBuffer) ? section(5, vec([[0x01, ...u32(1), ...u32(1)]])) : [];
-    const exports = section(7, vec([[...name('main'), 0x00, ...u32(functionIndices.get('main'))], ...program.functions.map(fn => [...name(`vibe_${fn.name}`), 0x00, ...u32(functionIndices.get(fn.name))]), ...(inlineMeter ? [[...name('vibe_meter'), 0x02, ...u32(0)]] : []), ...(linearBuffer ? [[...name('vibe_buffer'), 0x02, ...u32(0)]] : [])]));
+    const memory = (inlineMeter || linearBuffer || inlineDepth) ? section(5, vec([[0x01, ...u32(1), ...u32(1)]])) : [];
+    const exports = section(7, vec([[...name('main'), 0x00, ...u32(functionIndices.get('main'))], ...program.functions.map(fn => [...name(`vibe_${fn.name}`), 0x00, ...u32(functionIndices.get(fn.name))]), ...(inlineMeter ? [[...name('vibe_meter'), 0x02, ...u32(0)]] : []), ...(linearBuffer ? [[...name('vibe_buffer'), 0x02, ...u32(0)]] : []), ...(inlineDepth ? [[...name('vibe_depth'), 0x02, ...u32(0)]] : [])]));
     const bodies = section(10, vec(program.functions.map(fn => { const body = emitFunction(fn); return [...u32(body.length), ...body]; })));
-    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...memory, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result, ...(fn.params.includes('f64_array') ? { entry: fn.loc } : {}) })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}), ...(enums.length ? { enums: enums.map(d => ({ name: d.name, variants: d.variants.map(v => ({ name: v.name, ...(v.payload !== undefined ? { payload: v.payload } : {}) })) })) } : {}), ...(control === 'structured' ? { controlFlow: flowReport } : {}), ...(inlineMeter ? { inlineMeter: true } : {}), ...(linearBuffer ? { linearBuffer: true } : {}) };
+    return { bytes: Uint8Array.from([0, 97, 115, 109, 1, 0, 0, 0, ...types, ...imported, ...funcs, ...memory, ...exports, ...bodies]), locations, strings, functions: program.functions.map(fn => ({ name: fn.name, params: fn.params, result: fn.result, ...(fn.params.includes('f64_array') ? { entry: fn.loc } : {}) })), ...(records.length ? { records: records.map(d => ({ name: d.name, fields: d.fields.map(f => f.type) })) } : {}), ...(enums.length ? { enums: enums.map(d => ({ name: d.name, variants: d.variants.map(v => ({ name: v.name, ...(v.payload !== undefined ? { payload: v.payload } : {}) })) })) } : {}), ...(control === 'structured' ? { controlFlow: flowReport } : {}), ...(inlineMeter ? { inlineMeter: true } : {}), ...(linearBuffer ? { linearBuffer: true } : {}), ...(inlineDepth ? { inlineDepth: true } : {}), ...(loop === 'proved' ? { provenLoops: loopReport } : {}) };
 }
 var host_1 = require("./host");
 Object.defineProperty(exports, "createWasmRuntime", { enumerable: true, get: function () { return host_1.createWasmRuntime; } });

@@ -1,0 +1,21 @@
+{
+  "mode": "lab07-active",
+  "count": 4096,
+  "value": 0.57739826868975,
+  "counts": {
+    "source-step group": 20486,
+    "step_v1": 20486,
+    "linear length guard": 1,
+    "f64_array_length": 1,
+    "linear f64-array get guard": 4096,
+    "f64_array_get": 4096,
+    "inline depth enter/exit pair": 4096,
+    "f64 arithmetic": 8193,
+    "checked-int inline arithmetic guard": 4096,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "logicalFuelDebits": 20486,
+  "fuelAtSqrt": "0",
+  "scope": "Instrumented actual WASM instruction-group counts, no elapsed-time claims; quiet checked path source step flag load plus 2 i64 loads + i64 store; proved loop debits exact 20481 at guarded entry then only 5 source steps outside; direct loads/leaf f64 operations and exact value unchanged. Hot profiles separate from benchmark."
+}

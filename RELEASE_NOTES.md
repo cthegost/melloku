@@ -1,3 +1,9 @@
+# dev.7: Exact inline call depth and conservative guarded pure-loop proof
+
+- Two further WASM opt-in modes, retaining the exact original checked/default behavior. Inline call depth uses the same limit and source-located errors. The proved loop accepts only a restricted no-effect/no-trap bounded read-only shape and runtime guards (incl exact full fuel); otherwise executes the unchanged checked loop. Active polling and existing checked integer/IEEE runtime semantics retained.
+- In a paired quiet RMS4096 series proved 7.173 µs p50 vs checked 151.601 and Rust private-copy 5.953 µs. No language-wide claim; Rust/JS controls lack generic VM budget, p95 remains noisy, active falls back and cold regresses. Two separate PCM16 file-level trials, both retained: quiet p50 −32.85% and −18.82% (10/14 paired wins), active tail no-go. [Contract, raw paired measurements, reproduction](docs/WASM-PERFORMANCE.md).
+- Dev.7 version metadata and lock/test assertion updated; no runtime dependency change. Fresh Linux x64 246 PASS /249 test definitions, three historical platform/asset skips, zero failures; portable, native stock/S1 and browser build/syntax. Nine old dev.6 default artifacts and all 32 Lab07 mode combinations per fixture byte-identical.
+
 # dev.6: Checked opt-in WASM performance candidates
 
 - Conservative structured control lowering with per-function fallback. Exact source steps and checked operations remain.

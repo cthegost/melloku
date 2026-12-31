@@ -1,0 +1,18 @@
+{
+  "mode": "lab07-quiet",
+  "count": 4096,
+  "value": 0.57739826868975,
+  "counts": {
+    "source-step group": 5,
+    "linear length guard": 1,
+    "proven fast-loop taken": 1,
+    "proof direct linear load": 4096,
+    "proof inlined leaf": 4096,
+    "f64 arithmetic": 8193,
+    "f64_from_int": 1,
+    "f64_sqrt": 1
+  },
+  "logicalFuelDebits": 20486,
+  "fuelAtSqrt": "9514",
+  "scope": "Instrumented actual WASM instruction-group counts, no elapsed-time claims; quiet checked path source step flag load plus 2 i64 loads + i64 store; proved loop debits exact 20481 at guarded entry then only 5 source steps outside; direct loads/leaf f64 operations and exact value unchanged. Hot profiles separate from benchmark."
+}
