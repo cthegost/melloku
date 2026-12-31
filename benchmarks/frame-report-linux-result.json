@@ -1,0 +1,228 @@
+{
+  "method": "Cold wall time per fresh process; same file on warmed OS cache, 1 unmeasured pass + 7 rotated paired blocks. Includes CLI import/check/compile or prebuilt runner loading as labelled. Rust binary precompiled -O, JS reads full fixture, Rust streams; controls do not reproduce generic guest limits. No native Melloku measurement for text (unsupported).",
+  "node": "v24.24.0",
+  "rust": "rustc 1.85.1 (4eb161250 2025-03-15)",
+  "os": "linux x64",
+  "read": [
+    {
+      "rows": 512,
+      "bytes": 29184,
+      "sha256": "a7a749dbb33354ee54f568258f7eaba3fea279bb28db35133a8bcadce8076ab2",
+      "p50_ms": {
+        "dev9-run-stdin": 269.363,
+        "dev10-run-file": 269.425,
+        "dev9-wasm-stdin": 257.176,
+        "dev10-wasm-file": 192.703
+      },
+      "samples_ms": {
+        "dev9-run-stdin": [
+          285.162,
+          908.444,
+          279.456,
+          236.525,
+          194.017,
+          269.363,
+          223.01
+        ],
+        "dev10-run-file": [
+          294.964,
+          269.425,
+          342.179,
+          155.126,
+          170.611,
+          359.413,
+          169.799
+        ],
+        "dev9-wasm-stdin": [
+          288.868,
+          315.887,
+          257.176,
+          192.428,
+          165.484,
+          467.059,
+          235.747
+        ],
+        "dev10-wasm-file": [
+          489.589,
+          205.12,
+          394.504,
+          143.056,
+          192.703,
+          166.13,
+          149.035
+        ]
+      }
+    },
+    {
+      "rows": 8192,
+      "bytes": 466944,
+      "sha256": "664fde3c705d375f3bd608c86176edb71df2d81aeaaad44bca16bb3241558220",
+      "p50_ms": {
+        "dev9-run-stdin": 1011.359,
+        "dev10-run-file": 358.01,
+        "dev9-wasm-stdin": 1251.81,
+        "dev10-wasm-file": 476.006
+      },
+      "samples_ms": {
+        "dev9-run-stdin": [
+          1450.902,
+          1271.632,
+          629.854,
+          611.347,
+          583.915,
+          1056.622,
+          1011.359
+        ],
+        "dev10-run-file": [
+          358.01,
+          337.635,
+          425.499,
+          451.589,
+          328.529,
+          339.382,
+          454.549
+        ],
+        "dev9-wasm-stdin": [
+          1149.608,
+          1301.326,
+          1387.358,
+          1251.81,
+          829.632,
+          1432.202,
+          1120.64
+        ],
+        "dev10-wasm-file": [
+          476.006,
+          335.406,
+          374.701,
+          513.771,
+          495.814,
+          516.066,
+          343.726
+        ]
+      }
+    }
+  ],
+  "application": [
+    {
+      "rows": 512,
+      "bytes": 7295,
+      "sha256": "d53b0542138fffce30a8895fddc7d5ea5ee558c4bf7cad727e24b0d33b4771cb",
+      "expected": "frames=429 rejected=83 slow=358 total_ms=20811",
+      "p50_ms": {
+        "melloku-cli-run": 253.777,
+        "melloku-cli-wasm": 217.661,
+        "melloku-portable-wasm": 267.307,
+        "node-direct": 209.289,
+        "rust-direct": 4.221
+      },
+      "samples_ms": {
+        "melloku-cli-run": [
+          220.417,
+          244.536,
+          462.385,
+          177.093,
+          328.181,
+          338.873,
+          253.777
+        ],
+        "melloku-cli-wasm": [
+          217.661,
+          215.983,
+          421.983,
+          366.525,
+          326.661,
+          147.229,
+          191.991
+        ],
+        "melloku-portable-wasm": [
+          522.054,
+          346.497,
+          260.176,
+          267.307,
+          131.153,
+          137.57,
+          530.869
+        ],
+        "node-direct": [
+          378.068,
+          92.28,
+          308.872,
+          209.289,
+          264.742,
+          107.316,
+          202.332
+        ],
+        "rust-direct": [
+          6.011,
+          2.999,
+          5.996,
+          3.005,
+          5.792,
+          3.814,
+          4.221
+        ]
+      }
+    },
+    {
+      "rows": 8192,
+      "bytes": 124106,
+      "sha256": "25fb06ccaa7c347ddb882f0d85bf2b6acaa16863890b495f280a9e7982c54c46",
+      "expected": "frames=6874 rejected=1318 slow=5670 total_ms=330053",
+      "p50_ms": {
+        "melloku-cli-run": 692.441,
+        "melloku-cli-wasm": 579.179,
+        "melloku-portable-wasm": 527.975,
+        "node-direct": 312.717,
+        "rust-direct": 7.426
+      },
+      "samples_ms": {
+        "melloku-cli-run": [
+          721.459,
+          862.756,
+          702.069,
+          692.441,
+          661.184,
+          602.747,
+          672.223
+        ],
+        "melloku-cli-wasm": [
+          488.179,
+          579.179,
+          529.256,
+          684.029,
+          418.877,
+          863.424,
+          1128.938
+        ],
+        "melloku-portable-wasm": [
+          527.975,
+          452.715,
+          434.424,
+          571.501,
+          673.996,
+          770.703,
+          382.506
+        ],
+        "node-direct": [
+          309.923,
+          503.318,
+          284.534,
+          165.126,
+          320.592,
+          324.778,
+          312.717
+        ],
+        "rust-direct": [
+          7.723,
+          6.984,
+          4.682,
+          8.332,
+          5.011,
+          12.37,
+          7.426
+        ]
+      }
+    }
+  ]
+}

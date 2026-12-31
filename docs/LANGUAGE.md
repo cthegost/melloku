@@ -85,7 +85,7 @@ for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku
 
 ## Flat immutable nominal records (dev.3)
 
-`struct Point { x:f64; y:f64; }`, `Point(2.5,4.0)`, `p.x`. Type identity is nominal; 1..32 primitive immutable fields; no mutation, nested records, arrays in records, whole-record equality or record host ABI. Constructor charges 16+8*N logical allocation bytes after left-to-right argument evaluation. AST/IR/WASM supported; native rejects selected record graph. See SPEC.md and examples/record-roi.mku.
+`struct Point { x:f64; y:f64; }`, `Point(2.5,4.0)`, `p.x`. Type identity is nominal; 1..32 immutable primitive or acyclic nominal fields; no mutation, recursive types, arrays in records, whole-record equality or record host ABI. Constructor charges 16+8*N logical allocation bytes after left-to-right argument evaluation. AST/IR/WASM supported; native rejects selected record graph. See SPEC.md and examples/record-roi.mku.
 
 ## Dense f64 arrays (dev.4)
 
@@ -93,4 +93,8 @@ for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku
 
 ## Tagged enum and exhaustive match (dev.5)
 
-`enum OptionF64 { Some(f64); None; }`, `OptionF64.Some(1.25)`, `OptionF64.None()`. Nominal immutable value, 1..32 variants, optional single primitive payload. Statement `match (v) {OptionF64.Some(x){...} OptionF64.None(){...}}` must list every variant exactly once. Scrutinee evaluated once, only chosen arm runs, bindings typed and scoped to their arm; no generics, wildcard, or expression match. Constructor logical charge 16/24 bytes. AST/IR/WASM, run-local handles; public host ABI excludes enums. Native selected enum graph rejected. See SPEC.md and examples/enum-roi.mku.
+`enum OptionF64 { Some(f64); None; }`, `OptionF64.Some(1.25)`, `OptionF64.None()`. Nominal immutable value, 1..32 variants, optional single immutable primitive, struct or enum payload. Statement `match (v) {OptionF64.Some(x){...} OptionF64.None(){...}}` must list every variant exactly once. Scrutinee evaluated once, only chosen arm runs, bindings typed and scoped to their arm; no generics, wildcard, or expression match. Constructor logical charge 16/24 bytes. AST/IR/WASM, run-local handles; public host ABI excludes enums. Native selected enum graph rejected. See SPEC.md and examples/enum-roi.mku.
+
+## Streaming input and string search (dev.10)
+
+Use `while(io::has_line()){let line=read_line(); ...}` when the row count is unknown. An empty line is a valid row; invalid data never becomes EOF. `text::find(line,needle):int` returns a scalar offset or -1; an empty needle matches at 0. See the [complete example and host contract](application-core.md).

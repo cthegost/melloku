@@ -79,7 +79,7 @@ const def = 'enum R { Value(f64); Missing; } ';
         'enum R{' + Array.from({ length: 33 }, (_, i) => 'V' + i + ';').join('') + '}fn main():int{return 0;}',
         'enum R{A(int_array);}fn main():int{return 0;}',
         'enum R{A(R);}fn main():int{return 0;}',
-        'struct P{x:int;}enum R{A(P);}fn main():int{return 0;}',
+        'struct P{x:int;}enum R{A(Unknown);}fn main():int{return 0;}',
         'enum R{A;}struct R{x:int;}fn main():int{return 0;}',
         'enum f64{A;}fn main():int{return 0;}',
         'enum R{A;}fn R():int{return 1;}fn main():int{return R();}',

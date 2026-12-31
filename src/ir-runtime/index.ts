@@ -3,7 +3,7 @@ import { VibeRecord } from '../runtime/record';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
 import { Location, VibeError } from '../compiler';
 import { IRFunction, IRProgram } from '../ir';
-import { NativeFunction, Value } from '../runtime';
+import { NativeFunction, Value, isImmutableValue } from '../runtime';
 
 // This executor accepts trusted IR produced by lower(), not arbitrary bytecode.
 export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFunction>,options?:ExecutionOptions):Value {
@@ -56,7 +56,7 @@ export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFuncti
         case 'binary': { const b=pop(), a=pop(); stack.push(binary(ins.operator,a,b,ins.loc,ins.operandType==='f64')); break; }
         case 'enum_new': {
           const decl=enums.get(ins.name),variant=decl?.variants[ins.variant],payload=ins.hasPayload?pop():undefined;
-          if(!decl||!variant||ins.hasPayload!==(variant.payload!==undefined)||(payload!==undefined&&typeof payload!=='number'&&typeof payload!=='boolean'&&typeof payload!=='string'))throw new VibeError(ins.loc,'Invalid enum construction');
+          if(!decl||!variant||ins.hasPayload!==(variant.payload!==undefined)||(payload!==undefined&&!isImmutableValue(payload)))throw new VibeError(ins.loc,'Invalid enum construction');
           stack.push(new VibeEnum(ins.name,ins.variant,decl.variants.length,payload,ins.loc,budget));break;
         }
         case 'enum_tag': {
@@ -69,7 +69,7 @@ export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFuncti
         }
         case 'record_new': {
           const values:Value[]=[];for(let i=0;i<ins.fieldTypes.length;i++)values.push(pop());values.reverse();
-          if(!values.every((v):v is number|boolean|string=>typeof v==='number'||typeof v==='boolean'||typeof v==='string'))throw new VibeError(ins.loc,'Invalid record constructor arguments');
+          if(!values.every(isImmutableValue))throw new VibeError(ins.loc,'Invalid record constructor arguments');
           stack.push(new VibeRecord(ins.name,values,ins.loc,budget));break;
         }
         case 'record_get': {

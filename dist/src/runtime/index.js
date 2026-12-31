@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.isImmutableValue = isImmutableValue;
 exports.run = run;
 const enum_1 = require("./enum");
 const record_1 = require("./record");
@@ -7,6 +8,9 @@ const limits_1 = require("./limits");
 const compiler_1 = require("../compiler");
 const check_1 = require("../compiler/check");
 const signatures_1 = require("../stdlib/signatures");
+function isImmutableValue(v) {
+    return typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean' || v instanceof record_1.VibeRecord || v instanceof enum_1.VibeEnum;
+}
 class Scope {
     parent;
     values = new Map();
@@ -45,7 +49,7 @@ function run(program, natives, options) {
     function call(name, args, loc) {
         const decl = records.get(name);
         if (decl) {
-            if (args.length !== decl.fields.length || !args.every((v) => typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string'))
+            if (args.length !== decl.fields.length || !args.every(isImmutableValue))
                 throw new compiler_1.VibeError(loc, 'Invalid record constructor arguments');
             return new record_1.VibeRecord(name, args, loc, budget);
         }
@@ -87,7 +91,7 @@ function run(program, natives, options) {
                 const index = decl.variants.findIndex(v => v.name === e.variant), variant = decl.variants[index];
                 const values = e.args.map(a => evalExpr(a, s));
                 const payload = values[0];
-                if (!variant || values.length !== (variant.payload === undefined ? 0 : 1) || (payload !== undefined && typeof payload !== 'number' && typeof payload !== 'boolean' && typeof payload !== 'string'))
+                if (!variant || values.length !== (variant.payload === undefined ? 0 : 1) || (payload !== undefined && !isImmutableValue(payload)))
                     throw new compiler_1.VibeError(e.loc, 'Invalid enum construction');
                 return new enum_1.VibeEnum(decl.name, index, decl.variants.length, payload, e.loc, budget);
             }

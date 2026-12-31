@@ -33,10 +33,10 @@ const usage = `Melloku (legacy name: VIBE)
 Usage: melloku <command> <file>
 
 Commands:
-  run <file>    Check and run a Melloku program
+  run <file> [--input data]    Check and run a Melloku program
   check <file>  Check a Melloku program without running it
   check --json <file>  Write a versioned JSON check result to stdout (no execution)
-  wasm <file>   Check and run a program using WebAssembly
+  wasm <file> [--input data]   Check and run a program using WebAssembly
   build-wasm <file> <directory>  Create a runnable WASM package
   build-native <file> <export> <directory>  Experimental macOS arm64/x64 or Linux x64 AOT
   help          Show this help
@@ -57,7 +57,8 @@ else {
     const file = args.length === 1 ? args[0] : args[1];
     const building = command === 'build-wasm';
     const nativeBuilding = command === 'build-native';
-    if ((jsonCheck && (rawArgs.length !== 3 || args.length !== 2)) || (command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
+    const fileInput = (command === 'run' || command === 'wasm') && args.length === 4 && args[2] === '--input' && Boolean(args[3]);
+    if ((jsonCheck && (rawArgs.length !== 3 || args.length !== 2)) || (command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2 && !fileInput) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
         if (jsonCheck)
             reportCheck({ code: 'MK_USAGE', severity: 'error', message: 'Usage: melloku check --json <file>', location: null });
         else

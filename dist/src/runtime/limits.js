@@ -139,6 +139,24 @@ class ExecutionBudget {
         write(value + '\n');
         this.check(loc);
     }
+    inputAvailable(read, loc) {
+        this.check(loc);
+        if (!read?.hasLine)
+            throw new diagnostics_1.VibeError(loc, 'Input lookahead unavailable');
+        let ready;
+        try {
+            ready = read.hasLine();
+        }
+        catch (e) {
+            if (e instanceof diagnostics_1.VibeError)
+                throw e;
+            throw new diagnostics_1.VibeError(loc, e instanceof Error ? e.message : String(e));
+        }
+        this.check(loc);
+        if (typeof ready !== 'boolean')
+            throw new diagnostics_1.VibeError(loc, 'Input lookahead returned an invalid result');
+        return ready;
+    }
     readText(read, loc) {
         this.check(loc);
         if (!read)

@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VibeEnum = void 0;
 const diagnostics_1 = require("../compiler/diagnostics");
-// Nominal immutable tagged value, with at most one primitive payload.
+// Nominal immutable tagged value, with at most one immutable payload.
 // A same-layout variant of a different enum cannot be inspected as this enum.
 class VibeEnum {
     nominal;

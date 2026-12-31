@@ -44,7 +44,7 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
     for(const field of decl.fields){
       if(names.has(field.name))throw new VibeError(field.loc,`Duplicate field '${field.name}'`,'MK_TYPE');
       names.add(field.name);
-      if(isRecordType(field.type)||isEnumType(field.type)||field.type==='int_array'||field.type==='f64_array')throw new VibeError(field.loc,'Record fields must be int, f64, bool or string (flat immutable records for now)','MK_TYPE');
+      if(field.type==='int_array'||field.type==='f64_array')throw new VibeError(field.loc,'Record fields must be immutable values, not mutable arrays','MK_TYPE');
     }
     records.set(decl.name,decl);signatures.set(decl.name,[{params:decl.fields.map(f=>f.type),result:recordType(decl.name)}]);
   }
@@ -55,12 +55,32 @@ export function check(program:Program, builtins:ReadonlyMap<string,readonly Sign
     for(const v of decl.variants){
       if(names.has(v.name))throw new VibeError(v.loc,`Duplicate variant '${v.name}'`,'MK_TYPE');
       names.add(v.name);
-      if(v.payload!==undefined&&!['int','f64','bool','string'].includes(v.payload))throw new VibeError(v.loc,'Enum payload must be int, f64, bool or string (flat enum for now)','MK_TYPE');
+      if(v.payload==='int_array'||v.payload==='f64_array')throw new VibeError(v.loc,'Enum payload must be immutable, not a mutable array','MK_TYPE');
     }
     enums.set(decl.name,decl);
   }
   function known(type:VibeType,loc:Location):void{
     if((isRecordType(type)&&!records.has(displayType(type)))||(isEnumType(type)&&!enums.has(displayType(type))))throw new VibeError(loc,`Unknown type '${displayType(type)}'`,'MK_TYPE');
+  }
+  // Resolve cross-file forward references first. Walk nominal dependencies
+  // iteratively so a deep schema cannot overflow the host call stack.
+  const graph=new Map<string,{name:string;loc:Location}[]>();
+  function dependency(type:VibeType,loc:Location):{name:string;loc:Location}[] {
+    known(type,loc);
+    return isRecordType(type)||isEnumType(type)?[{name:displayType(type),loc}]:[];
+  }
+  for(const d of records.values())graph.set(d.name,d.fields.flatMap(f=>dependency(f.type,f.loc)));
+  for(const d of enums.values())graph.set(d.name,d.variants.flatMap(v=>v.payload===undefined?[]:dependency(v.payload,v.loc)));
+  const done=new Set<string>(),active=new Set<string>();
+  for(const name of graph.keys()){
+    if(done.has(name))continue;
+    const stack=[{name,index:0}];active.add(name);
+    while(stack.length){
+      const top=stack[stack.length-1]!,edge=graph.get(top.name)![top.index++];
+      if(!edge){done.add(top.name);active.delete(top.name);stack.pop();continue;}
+      if(active.has(edge.name))throw new VibeError(edge.loc,`Recursive value declaration through '${edge.name}' is not supported`,'MK_TYPE');
+      if(!done.has(edge.name)){active.add(edge.name);stack.push({name:edge.name,index:0});}
+    }
   }
   for (const fn of program.functions) {
     known(fn.result,fn.loc);for(const p of fn.params)known(p.type,p.loc);

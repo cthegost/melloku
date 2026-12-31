@@ -6,7 +6,11 @@ import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from './limits';
 import { Expr, Fn, Location, Program, Stmt, VibeError, displayType } from '../compiler';
 import { check, knownExpressionTypes } from '../compiler/check';
 import { standardSignatures } from '../stdlib/signatures';
-export type Value = number | boolean | string | VibeIntArray | VibeF64Array | VibeRecord<number|boolean|string> | VibeEnum<number|boolean|string>;
+export type ImmutableValue = number | boolean | string | VibeRecord<ImmutableValue> | VibeEnum<ImmutableValue>;
+export type Value = ImmutableValue | VibeIntArray | VibeF64Array;
+export function isImmutableValue(v:Value):v is ImmutableValue {
+  return typeof v==='number'||typeof v==='string'||typeof v==='boolean'||v instanceof VibeRecord||v instanceof VibeEnum;
+}
 export type NativeFunction = (args: Value[], loc: Location, budget?:ExecutionBudget) => Value;
 class Scope { private readonly values=new Map<string,Value>(); constructor(private readonly parent?: Scope) {} define(name:string,value:Value,loc:Location):void { if (this.values.has(name)) throw new VibeError(loc,`Duplicate variable '${name}'`); this.values.set(name,value); } get(name:string,loc:Location):Value { if (this.values.has(name)) return this.values.get(name)!; if (this.parent) return this.parent.get(name,loc); throw new VibeError(loc,`Unknown variable '${name}'`); } set(name:string,value:Value,loc:Location):void { if (this.values.has(name)) this.values.set(name,value); else if (this.parent) this.parent.set(name,value,loc); else throw new VibeError(loc,`Unknown variable '${name}'`); } }
 type Returned = { value: Value };
@@ -19,7 +23,7 @@ export function run(program:Program, natives:ReadonlyMap<string,NativeFunction>,
   let depth=0;
   function call(name:string,args:Value[],loc:Location):Value {
     const decl=records.get(name);
-    if(decl){if(args.length!==decl.fields.length||!args.every((v):v is number|boolean|string=>typeof v==='number'||typeof v==='boolean'||typeof v==='string'))throw new VibeError(loc,'Invalid record constructor arguments');
+    if(decl){if(args.length!==decl.fields.length||!args.every(isImmutableValue))throw new VibeError(loc,'Invalid record constructor arguments');
       return new VibeRecord(name,args,loc,budget);}
     const native=natives.get(name); if (native) { budget.check(loc); const v=native(args,loc,budget); budget.check(loc); return v; } if (depth >= MAX_CALL_DEPTH) throw new VibeError(loc,'Call depth limit exceeded'); depth++; try { return invoke(name,args,loc); } finally { depth--; } }
   function invoke(name:string,args:Value[],loc:Location):Value { const fn=funcs.get(name); if (!fn) throw new VibeError(loc,`Unknown function '${name}'`); if (fn.params.length !== args.length) throw new VibeError(loc,`Function '${name}' expects ${fn.params.length} arguments, got ${args.length}`); const scope=new Scope(); fn.params.forEach((p,i)=>scope.define(p.name,args[i]!,p.loc)); const result=block(fn.body,scope); if (!result) throw new VibeError(fn.loc,`Function '${name}' ended without return`); return result.value; }
@@ -33,7 +37,7 @@ export function run(program:Program, natives:ReadonlyMap<string,NativeFunction>,
       if(!decl)throw new VibeError(e.loc,'Invalid enum construction');
       const index=decl.variants.findIndex(v=>v.name===e.variant),variant=decl.variants[index];
       const values=e.args.map(a=>evalExpr(a,s));const payload=values[0];
-      if(!variant||values.length!==(variant.payload===undefined?0:1)||(payload!==undefined&&typeof payload!=='number'&&typeof payload!=='boolean'&&typeof payload!=='string'))throw new VibeError(e.loc,'Invalid enum construction');
+      if(!variant||values.length!==(variant.payload===undefined?0:1)||(payload!==undefined&&!isImmutableValue(payload)))throw new VibeError(e.loc,'Invalid enum construction');
       return new VibeEnum(decl.name,index,decl.variants.length,payload,e.loc,budget);
     }
     case 'field': {

@@ -27,6 +27,8 @@ function standardLibrary(write, readLine) {
                 throw new compiler_1.VibeError(loc, 'f64_array_set expects f64_array, int, f64'); return args[0].set(args[1], args[2], loc); }],
         ['string_length', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'string')
                 throw new compiler_1.VibeError(loc, 'string_length expects one string'); return (0, strings_1.stringLength)(args[0]); }],
+        ['text::find', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 2 || typeof args[0] !== 'string' || typeof args[1] !== 'string')
+                throw new compiler_1.VibeError(loc, 'text::find expects two strings'); budget.check(loc); const i = (0, strings_1.stringFind)(args[0], args[1]); budget.check(loc); return i; }],
         ['string_slice', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 3 || typeof args[0] !== 'string' || typeof args[1] !== 'number' || typeof args[2] !== 'number')
                 throw new compiler_1.VibeError(loc, 'string_slice expects string, int, int'); return (0, strings_1.stringSlice)(args[0], args[1], args[2], loc, budget); }],
         ['is_int', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'string')
@@ -45,6 +47,8 @@ function standardLibrary(write, readLine) {
                 throw new compiler_1.VibeError(loc, 'to_string expects one int, f64 or bool'); const value = String(args[0]); budget.string(value.length, loc); return value; }],
         ['print', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1)
                 throw new compiler_1.VibeError(loc, `Function 'print' expects 1 argument, got ${args.length}`); const value = args[0]; budget.writeLine(String(value), write, loc); return value; }],
+        ['io::has_line', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length)
+                throw new compiler_1.VibeError(loc, 'io::has_line expects no arguments'); return budget.inputAvailable(readLine, loc); }],
         ['read_line', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 0)
                 throw new compiler_1.VibeError(loc, `Function 'read_line' expects 0 arguments, got ${args.length}`); return budget.readText(readLine, loc); }],
     ]);

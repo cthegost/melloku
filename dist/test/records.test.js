@@ -56,7 +56,7 @@ const pdef = 'struct P { x:f64; y:f64; } ';
         'struct P {a:int; a:bool;} fn main():int{return 0;}',
         'struct A {a:int_array;} fn main():int{return 0;}',
         'struct P {p:P;} fn main():int{return 0;}',
-        'struct A {x:int;} struct B {a:A;} fn main():int{return 0;}',
+        'struct A {x:int;} struct B {a:Missing;} fn main():int{return 0;}',
         'struct P {} fn main():int{return 0;}',
         'struct P { ' + Array.from({ length: 33 }, (_, i) => 'f' + i + ':int;').join(' ') + ' } fn main():int{return 0;}',
         'struct f64 {x:int;} fn main():int{return 0;}',

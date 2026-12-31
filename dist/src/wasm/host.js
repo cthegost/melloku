@@ -52,6 +52,8 @@ function createWasmRuntime(artifact, write, readLine, options) {
         print_string: (a, id) => { budget.writeLine(text(a), write, loc(id)); return a; },
         concat: (a, b, id) => intern(budget.concat(text(a), text(b), loc(id))),
         string_eq: (a, b, _id) => Number(text(a) === text(b)),
+        text_find_v1: (a, b, id) => { const l = loc(id); budget.check(l); const i = (0, strings_1.stringFind)(text(a), text(b)); budget.check(l); return i; },
+        has_line_v1: (id) => Number(budget.inputAvailable(readLine, loc(id))),
         read_line: (id) => intern(budget.readText(readLine, loc(id))),
         int_array_new: (size, id) => { const value = new int_array_1.VibeIntArray(size, loc(id), budget); const handle = arrays.length; arrays.push(value); return handle; },
         int_array_length: (a, _id) => array(a).length(),

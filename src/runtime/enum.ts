@@ -1,9 +1,9 @@
 import { Location,VibeError } from '../compiler/diagnostics';
 import type { ExecutionBudget } from './limits';
 
-// Nominal immutable tagged value, with at most one primitive payload.
+// Nominal immutable tagged value, with at most one immutable payload.
 // A same-layout variant of a different enum cannot be inspected as this enum.
-export class VibeEnum<T extends number|boolean|string> {
+export class VibeEnum<T> {
   constructor(private readonly nominal:string,private readonly index:number,private readonly count:number,
     private readonly payload:T|undefined,loc:Location,budget:ExecutionBudget){
     if(!Number.isSafeInteger(index)||!Number.isSafeInteger(count)||count<1||count>32||index<0||index>=count)

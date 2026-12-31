@@ -1,5 +1,7 @@
 # Roadmap
 
+**Application gate (dev.10):** one working data-processing CLI with an explicitly granted input file, multi-file domain types and tests. Next priorities: a measured general collection for records, safe host argument and output-file APIs, module-scoped exports and a verifiable package/test workflow. Native strings/aggregates need a separately versioned ABI, not an implicit fallback. See [the audit](docs/application-core.md).
+
 0.2.1-dev.9 is a development candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.
 
 Dev.6 includes opt-in structured WASM control lowering, exact inline fuel and a bounded private f64 array buffer. Dev.7 adds exact inline call depth and a proof-guarded bounded read-only reduction. Narrow quiet RMS approaches a native control; both file-level repeats and active/cold costs are disclosed, no default switch. [Measurement details](docs/WASM-PERFORMANCE.md). Dev.8 adds a copied typed array result API, public packed fractional ROI batch and bounded opt-in six-page quiet arena. Real geometry benchmark still trails JS/Rust; prioritize proven strided loops or versioned native numeric/array ABI rather than arbitrary application rewrites. [Constraints and measured ROI results](docs/ROI-BULK.md).

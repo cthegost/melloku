@@ -2,7 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VibeRecord = void 0;
 const diagnostics_1 = require("../compiler/diagnostics");
-// Flat, immutable, nominal records. A reference can be shared internally
+// Immutable nominal records, possibly containing other immutable values. A reference can be shared internally
 // precisely because no guest operation can mutate a field. Charge logical
 // payload before copying, not at each read/assignment of the immutable value.
 class VibeRecord {

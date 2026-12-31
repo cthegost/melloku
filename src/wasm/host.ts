@@ -3,8 +3,8 @@ import { VibeEnum } from '../runtime/enum';
 import { VibeF64Array,MAX_F64_ARRAY_LENGTH } from '../runtime/f64-array';
 import { VibeRecord } from '../runtime/record';
 import { VibeIntArray } from '../runtime/int-array';
-import { stringLength, stringSlice } from '../runtime/strings';
-import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
+import { stringFind, stringLength, stringSlice } from '../runtime/strings';
+import { type LineInput, ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
 import { Location, VibeError } from '../compiler/diagnostics';
 import type { WasmArtifact } from './index';
 import { LINEAR_BUFFER_PAGE_BYTES,LINEAR_BUFFER_ACTIVE,LINEAR_BUFFER_LENGTH,LINEAR_BUFFER_DATA,LINEAR_BUFFER_CAPACITY,INLINE_DEPTH_OFFSET,WIDE_LINEAR_MEMORY_BYTES,WIDE_LINEAR_OUTPUT_LENGTH_PLUS_ONE,WIDE_LINEAR_OUTPUT_DATA,WIDE_LINEAR_INPUT_CAPACITY,WIDE_LINEAR_OUTPUT_CAPACITY } from './linear-buffer';
@@ -17,7 +17,7 @@ function ordinaryLinearInput(input:Float64Array,capacity:number):boolean {
     input.length>0&&input.length<=capacity;
 }
 
-export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>void,readLine?:()=>string,options?:ExecutionOptions): {runMain:()=>number; callInt:(name:string,args:number[])=>number; callNumeric:(name:string,args:number[])=>number; callF64Array:(name:string,input:Float64Array)=>number; callF64ArrayResult:(name:string,input:Float64Array)=>Float64Array} {
+export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>void,readLine?:LineInput,options?:ExecutionOptions): {runMain:()=>number; callInt:(name:string,args:number[])=>number; callNumeric:(name:string,args:number[])=>number; callF64Array:(name:string,input:Float64Array)=>number; callF64ArrayResult:(name:string,input:Float64Array)=>Float64Array} {
   const loc=(id:number):Location=>{ const found=artifact.locations[id]; if (!found) throw new Error(`Unknown WASM location ${id}`); return found; };
   const checked=(value:number,id:number):number=>{ if (!Number.isSafeInteger(value)) throw new VibeError(loc(id),'Integer overflow'); return Object.is(value,-0) ? 0 : value; };
   const arrays:VibeIntArray[]=[];const f64Arrays:VibeF64Array[]=[];
@@ -41,6 +41,8 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     print_string:(a:number,id:number)=>{ budget.writeLine(text(a),write,loc(id)); return a; },
     concat:(a:number,b:number,id:number)=>intern(budget.concat(text(a),text(b),loc(id))),
     string_eq:(a:number,b:number,_id:number)=>Number(text(a)===text(b)),
+    text_find_v1:(a:number,b:number,id:number)=>{const l=loc(id);budget.check(l);const i=stringFind(text(a),text(b));budget.check(l);return i;},
+    has_line_v1:(id:number)=>Number(budget.inputAvailable(readLine,loc(id))),
     read_line:(id:number)=>intern(budget.readText(readLine,loc(id))),
     int_array_new:(size:number,id:number)=>{const value=new VibeIntArray(size,loc(id),budget);const handle=arrays.length;arrays.push(value);return handle;},
     int_array_length:(a:number,_id:number)=>array(a).length(),
@@ -246,6 +248,6 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     },
   };
 }
-export function runWasm(artifact:WasmArtifact,write:(text:string)=>void,readLine?:()=>string,options?:ExecutionOptions):number {
+export function runWasm(artifact:WasmArtifact,write:(text:string)=>void,readLine?:LineInput,options?:ExecutionOptions):number {
   return createWasmRuntime(artifact,write,readLine,options).runMain();
 }

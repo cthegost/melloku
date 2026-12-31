@@ -103,6 +103,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       if(ins.op==='const'&&!types.has(ins.type))unsupported(ins.loc,'string literal');
       if((ins.op==='binary'||ins.op==='unary')&&(!types.has(ins.operandType)||!types.has(ins.resultType)||(ins.operandType==='int_array'||ins.operandType==='f64_array')))unsupported(ins.loc,'operator on '+ins.operandType);
       if(ins.op==='call'){
+        if(ins.name==='io::has_line')unsupported(ins.loc,'text input is not supported by native AOT; use WASM');
         if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('enum:')))unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
         if(!bulk&&[...ins.argumentTypes,ins.resultType].includes('f64_array'))unsupported(ins.loc,'f64_array is not supported by native AOT yet; use WASM');
         if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('record:')))unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');

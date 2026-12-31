@@ -12,7 +12,7 @@ const package_2 = require("./native/package");
 // Only execution commands load runtimes and backend code. The check path never imports this module.
 function execute(command, program, args) {
     if (command === 'run')
-        (0, runtime_1.run)(program, (0, stdlib_1.standardLibrary)(text => process.stdout.write(text), () => (0, input_1.readLineFromFd)(0)), (0, limits_1.executionOptionsFromEnv)(process.env));
+        (0, input_1.withLineInput)(args[3], read => (0, runtime_1.run)(program, (0, stdlib_1.standardLibrary)(text => process.stdout.write(text), read), (0, limits_1.executionOptionsFromEnv)(process.env)));
     else if (command === 'build-wasm') {
         (0, package_1.packageWasm)((0, wasm_1.buildWasm)((0, ir_1.lower)(program), (0, wasm_1.wasmBuildOptionsFromEnv)(process.env)), args[2]);
         console.log(`Built: ${args[2]}`);
@@ -22,5 +22,5 @@ function execute(command, program, args) {
         console.log(`Built native: ${args[3]}`);
     }
     else if (command === 'wasm')
-        (0, wasm_1.runWasm)((0, wasm_1.buildWasm)((0, ir_1.lower)(program), (0, wasm_1.wasmBuildOptionsFromEnv)(process.env)), text => process.stdout.write(text), () => (0, input_1.readLineFromFd)(0), (0, limits_1.executionOptionsFromEnv)(process.env));
+        (0, input_1.withLineInput)(args[3], read => (0, wasm_1.runWasm)((0, wasm_1.buildWasm)((0, ir_1.lower)(program), (0, wasm_1.wasmBuildOptionsFromEnv)(process.env)), text => process.stdout.write(text), read, (0, limits_1.executionOptionsFromEnv)(process.env)));
 }

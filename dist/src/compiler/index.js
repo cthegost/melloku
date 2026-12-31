@@ -310,33 +310,55 @@ class Parser {
         }
         return value;
     }
-    primary() { const t = this.peek(); if (this.match('(')) {
-        const e = this.expr();
+    primary() {
+        const t = this.peek();
+        if (this.match('(')) {
+            const e = this.expr();
+            this.expect(')');
+            return e;
+        }
+        if (t.kind === 'string') {
+            this.take();
+            return { kind: 'literal', value: t.text, loc: t.loc };
+        }
+        if (t.kind === 'f64') {
+            this.take();
+            const value = Number(t.text);
+            if (!Number.isFinite(value))
+                throw new diagnostics_1.VibeError(t.loc, 'f64 literal out of range');
+            return { kind: 'literal', literalType: 'f64', value, loc: t.loc };
+        }
+        if (t.kind === 'int') {
+            this.take();
+            const value = Number(t.text);
+            if (!Number.isSafeInteger(value))
+                throw new diagnostics_1.VibeError(t.loc, 'Integer literal out of range');
+            return { kind: 'literal', value, loc: t.loc };
+        }
+        if (this.match('true'))
+            return { kind: 'literal', value: true, loc: t.loc };
+        if (this.match('false'))
+            return { kind: 'literal', value: false, loc: t.loc };
+        let name = this.id().text;
+        if (this.peek().text === ':' && this.peek(1).text === ':') {
+            this.take();
+            this.take();
+            const member = this.id();
+            name += '::' + member.text;
+            if (this.peek().kind !== 'symbol' || this.peek().text !== '(')
+                throw new diagnostics_1.VibeError(member.loc, 'Expected a qualified function call');
+        }
+        if (!this.match('('))
+            return { kind: 'var', name, loc: t.loc };
+        const args = [];
+        if ((this.peek().kind === 'string' || this.peek().text !== ')')) {
+            do {
+                args.push(this.expr());
+            } while (this.match(','));
+        }
         this.expect(')');
-        return e;
-    } if (t.kind === 'string') {
-        this.take();
-        return { kind: 'literal', value: t.text, loc: t.loc };
-    } if (t.kind === 'f64') {
-        this.take();
-        const value = Number(t.text);
-        if (!Number.isFinite(value))
-            throw new diagnostics_1.VibeError(t.loc, 'f64 literal out of range');
-        return { kind: 'literal', literalType: 'f64', value, loc: t.loc };
-    } if (t.kind === 'int') {
-        this.take();
-        const value = Number(t.text);
-        if (!Number.isSafeInteger(value))
-            throw new diagnostics_1.VibeError(t.loc, 'Integer literal out of range');
-        return { kind: 'literal', value, loc: t.loc };
-    } if (this.match('true'))
-        return { kind: 'literal', value: true, loc: t.loc }; if (this.match('false'))
-        return { kind: 'literal', value: false, loc: t.loc }; const name = this.id().text; if (!this.match('('))
-        return { kind: 'var', name, loc: t.loc }; const args = []; if ((this.peek().kind === 'string' || this.peek().text !== ')')) {
-        do {
-            args.push(this.expr());
-        } while (this.match(','));
-    } this.expect(')'); return { kind: 'call', name, args, loc: t.loc }; }
+        return { kind: 'call', name, args, loc: t.loc };
+    }
 }
 function parseModule(source, file = '<input>') { return new Parser(lex(source, file)).parse(); }
 // The parser knows nominal names before their declaration may be imported.

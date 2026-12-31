@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.10: write a real streaming command-line tool.** Typed results now carry application records; `io::has_line()` distinguishes EOF from invalid input, `text::find` returns a Unicode scalar offset, and `--input FILE` grants bounded, buffered read access to a single file. Try `node dist/src/cli.js run examples/frame-report/main.mku --input examples/frame-report/frames.tsv`. Interpreted and portable WASM; C17 text apps are not supported. [Example, measurements and remaining gaps](docs/application-core.md).
+
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
 
 **Dev.9:** a real, opt-in C17 native typed array entry ABI (MELLOKU_NATIVE_ABI=f64-array-v1, stock only). Exactly one f64_array input/output with checked private copies, bounded raw binary64 file runner and atomic new-file publication. Existing int entry ABI, native stock/S1 and WASM defaults are unchanged. Linux x64 verified; macOS targets are available build paths but this ABI has not been physically verified there; Windows remains unsupported. On matched full ROI files, native 4096 p50 1.212/0.754ms vs dev.8 WASM 2.559/1.570ms (9/10 paired wins), 32768 14.492/15.305 vs 28.771/28.231ms (9/10). Rust controls still faster on p50; direct JS results mixed; no language-wide or production-app speed claim. [Exact contract, example, verification and both final series](docs/native-bulk-lab11.md).
@@ -70,7 +72,7 @@ node demo-wasm/run.cjs
 - AST interpreter (default), typed IR (experimental API), WebAssembly with a checked JavaScript host, and optional C17 AOT packages for a restricted computation subset.
 - Execution budgets: source step fuel, logical allocations, output bytes, call depth, deadline and cancellation; these are language/runtime controls, **not an OS sandbox**.
 
-The language supports flat nominal immutable structs in AST/IR/WASM (dev.3), but does not yet have nested/native structs, general collections, generic enums, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
+The language supports acyclic nominal immutable structs and enums in AST/IR/WASM (nested since dev.10), but does not yet have native structs, general collections, generic enums, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
 
 ## Experimental native AOT
 

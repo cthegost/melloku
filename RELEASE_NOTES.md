@@ -1,3 +1,8 @@
+# dev.10: streaming CLI programs and structured results
+
+- Buffered opt-in file input with bounded lookahead and unchanged shared-stdin behaviour. Unicode scalar-aware substring search. Acyclic, immutable record/enum nesting across modules.
+- New two-module frame report; interpreted, compiled WASM and independent portable WASM command all exercised. Does not add native text, generic collections, a package registry or a release. See [application readiness and limitations](docs/application-core.md).
+
 # dev.9: Explicit native typed array file ABI (Lab11)
 
 - New opt-in MELLOKU_NATIVE_ABI=f64-array-v1 (stock only), exact f64_array → f64_array entry and internal checked f64 arrays from original typed Melloku IR, not handwritten C geometry. Default native int-v1, existing stock/S1 emission, old runtimes and WASM defaults unchanged.

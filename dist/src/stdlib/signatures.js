@@ -11,6 +11,7 @@ exports.standardSignatures = new Map([
     ['f64_array_get', [{ params: ['f64_array', 'int'], result: 'f64' }]],
     ['f64_array_set', [{ params: ['f64_array', 'int', 'f64'], result: 'f64' }]],
     ['string_length', [{ params: ['string'], result: 'int' }]],
+    ['text::find', [{ params: ['string', 'string'], result: 'int' }]],
     ['string_slice', [{ params: ['string', 'int', 'int'], result: 'string' }]],
     ['is_int', [{ params: ['string'], result: 'bool' }]],
     ['parse_int', [{ params: ['string'], result: 'int' }]],
@@ -19,6 +20,7 @@ exports.standardSignatures = new Map([
     ['to_int', [{ params: ['f64'], result: 'int' }]],
     ['sqrt', [{ params: ['f64'], result: 'f64' }]],
     ['is_finite', [{ params: ['f64'], result: 'bool' }]],
+    ['io::has_line', [{ params: [], result: 'bool' }]],
     ['read_line', [{ params: [], result: 'string' }]],
     ['print', [{ params: ['int'], result: 'int' }, { params: ['bool'], result: 'bool' }, { params: ['string'], result: 'string' }, { params: ['f64'], result: 'f64' }]],
 ]);

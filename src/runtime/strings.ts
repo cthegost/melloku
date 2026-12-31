@@ -16,3 +16,9 @@ export function stringSlice(value:string,start:number,end:number,loc:Location,bu
   return value.slice(begin,offset);
 }
 
+
+// Return the first match as a scalar index, compatible with string_slice.
+export function stringFind(text:string,needle:string):number {
+  const offset=text.indexOf(needle);if(offset<=0)return offset;
+  let count=0;for(let i=0;i<offset;count++)i+=text.codePointAt(i)!>0xffff?2:1;return count;
+}

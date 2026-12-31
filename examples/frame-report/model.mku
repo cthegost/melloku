@@ -1,0 +1,13 @@
+// One row is a clip name, a TAB, and a frame duration in milliseconds.
+struct Frame { name:string; duration:int; }
+enum Row { Valid(Frame); Invalid; }
+
+fn parse_row(line:string):Row {
+  let tab=text::find(line,"\t");
+  if(tab<=0){return Row.Invalid();}
+  let cell=string_slice(line,tab+1,string_length(line));
+  if(!is_int(cell)){return Row.Invalid();}
+  let duration=parse_int(cell);
+  if(duration<0||duration>600000){return Row.Invalid();}
+  return Row.Valid(Frame(string_slice(line,0,tab),duration));
+}

@@ -1,0 +1,21 @@
+import "model.mku";
+
+fn main():int {
+  let valid=0;
+  let rejected=0;
+  let slow=0;
+  let total=0;
+  while(io::has_line()) {
+    match(parse_row(read_line())) {
+      Row.Valid(frame) {
+        valid=valid+1;
+        total=total+frame.duration;
+        if(frame.duration>16){slow=slow+1;}
+      }
+      Row.Invalid() {rejected=rejected+1;}
+    }
+  }
+  print("frames="+to_string(valid)+" rejected="+to_string(rejected)
+    +" slow="+to_string(slow)+" total_ms="+to_string(total));
+  return 0;
+}

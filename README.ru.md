@@ -1,5 +1,7 @@
 # Melloku: ветка разработки, без нового релиза
 
+**dev.10: первая потоковая утилита с прикладными типами.** Вариант результата может содержать запись, `io::has_line()` различает EOF и ошибку чтения, `text::find` ищет по Unicode, а `--input ФАЙЛ` даёт программе один буферизованный вход. Для пробы: `node dist/src/cli.js run examples/frame-report/main.mku --input examples/frame-report/frames.tsv`. Работает в интерпретаторе и переносимом WASM; нативная сборка текстовой утилиты пока не поддержана. [Пример, измерения и что ещё не готово](docs/application-core.md).
+
 Melloku — небольшой типизированный язык с проверяемыми целыми, явными лимитами и несколькими способами исполнения. Это локальный кандидат поверх опубликованной v0.2.0, не стабильный релиз и не универсальная песочница. [Скачать](https://github.com/cthegost/melloku/releases/tag/v0.2.0). Основной [README](README.md) написан на английском, подробная [спецификация](SPEC.md) — на русском.
 
 **dev.9:** реальный C17 native typed bulk ABI, только opt-in MELLOKU_NATIVE_ABI=f64-array-v1 (stock only), ровно f64_array → f64_array, приватные checked копии и bounded binary64 file runner с атомарным новым output. Linux x64 проверен; macOS target path существующий, этот ABI там не проверен; Windows не поддержан. При 4096 ROI native 1.212/0.754 против текущего WASM 2.559/1.570 мс (9/10), две matched full-file серии. Rust median быстрее, direct JS смешан, нет общей победы над языками. [Контракт, запуск и измерения](docs/native-bulk-lab11.md). Старые ABI и default неизменны.

@@ -5,6 +5,7 @@ const enum_1 = require("../runtime/enum");
 const record_1 = require("../runtime/record");
 const limits_1 = require("../runtime/limits");
 const compiler_1 = require("../compiler");
+const runtime_1 = require("../runtime");
 // This executor accepts trusted IR produced by lower(), not arbitrary bytecode.
 function runIR(program, natives, options) {
     if (program.meteringVersion !== 1)
@@ -123,7 +124,7 @@ function runIR(program, natives, options) {
                 }
                 case 'enum_new': {
                     const decl = enums.get(ins.name), variant = decl?.variants[ins.variant], payload = ins.hasPayload ? pop() : undefined;
-                    if (!decl || !variant || ins.hasPayload !== (variant.payload !== undefined) || (payload !== undefined && typeof payload !== 'number' && typeof payload !== 'boolean' && typeof payload !== 'string'))
+                    if (!decl || !variant || ins.hasPayload !== (variant.payload !== undefined) || (payload !== undefined && !(0, runtime_1.isImmutableValue)(payload)))
                         throw new compiler_1.VibeError(ins.loc, 'Invalid enum construction');
                     stack.push(new enum_1.VibeEnum(ins.name, ins.variant, decl.variants.length, payload, ins.loc, budget));
                     break;
@@ -147,7 +148,7 @@ function runIR(program, natives, options) {
                     for (let i = 0; i < ins.fieldTypes.length; i++)
                         values.push(pop());
                     values.reverse();
-                    if (!values.every((v) => typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string'))
+                    if (!values.every(runtime_1.isImmutableValue))
                         throw new compiler_1.VibeError(ins.loc, 'Invalid record constructor arguments');
                     stack.push(new record_1.VibeRecord(ins.name, values, ins.loc, budget));
                     break;

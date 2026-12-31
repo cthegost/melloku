@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.stringLength = stringLength;
 exports.stringSlice = stringSlice;
+exports.stringFind = stringFind;
 const diagnostics_1 = require("../compiler/diagnostics");
 // VIBE strings are Unicode scalar sequences, not UTF-16 code units.
 function stringLength(value) { let count = 0; for (const _point of value)
@@ -22,4 +23,14 @@ function stringSlice(value, start, end, loc, budget) {
         begin = offset;
     budget?.string(offset - begin, loc);
     return value.slice(begin, offset);
+}
+// Return the first match as a scalar index, compatible with string_slice.
+function stringFind(text, needle) {
+    const offset = text.indexOf(needle);
+    if (offset <= 0)
+        return offset;
+    let count = 0;
+    for (let i = 0; i < offset; count++)
+        i += text.codePointAt(i) > 0xffff ? 2 : 1;
+    return count;
 }

@@ -3,6 +3,9 @@ import { Location, VibeError } from '../compiler/diagnostics';
 // Includes main; native functions do not consume a VIBE call frame.
 export const MAX_CALL_DEPTH = 256;
 
+/** Legacy readers still work; programs using io::has_line need the optional probe. */
+export type LineInput = (()=>string)&{hasLine?:()=>boolean};
+
 /** A budget applies to one run, not to the total lifetime of a VM. */
 export interface ExecutionOptions {
   readonly maxSteps?: number;
@@ -126,6 +129,15 @@ export class ExecutionBudget {
     this.output-=bytes;
     write(value+'\n');
     this.check(loc);
+  }
+  inputAvailable(read:LineInput|undefined,loc:Location):boolean {
+    this.check(loc);
+    if(!read?.hasLine)throw new VibeError(loc,'Input lookahead unavailable');
+    let ready:boolean;
+    try{ready=read.hasLine();}catch(e){if(e instanceof VibeError)throw e;throw new VibeError(loc,e instanceof Error?e.message:String(e));}
+    this.check(loc);
+    if(typeof ready!=='boolean')throw new VibeError(loc,'Input lookahead returned an invalid result');
+    return ready;
   }
   readText(read:(()=>string)|undefined,loc:Location):string {
     this.check(loc);
