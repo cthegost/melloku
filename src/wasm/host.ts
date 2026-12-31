@@ -1,11 +1,11 @@
-import { isInteger, parseInteger } from '../runtime/conversion';
+import { isInteger, parseInteger, floatToInteger } from '../runtime/conversion';
 import { VibeIntArray } from '../runtime/int-array';
 import { stringLength, stringSlice } from '../runtime/strings';
 import { ExecutionBudget, ExecutionOptions, MAX_CALL_DEPTH } from '../runtime/limits';
 import { Location, VibeError } from '../compiler/diagnostics';
 import type { WasmArtifact } from './index';
 
-export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>void,readLine?:()=>string,options?:ExecutionOptions): {runMain:()=>number; callInt:(name:string,args:number[])=>number} {
+export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>void,readLine?:()=>string,options?:ExecutionOptions): {runMain:()=>number; callInt:(name:string,args:number[])=>number; callNumeric:(name:string,args:number[])=>number} {
   const loc=(id:number):Location=>{ const found=artifact.locations[id]; if (!found) throw new Error(`Unknown WASM location ${id}`); return found; };
   const checked=(value:number,id:number):number=>{ if (!Number.isSafeInteger(value)) throw new VibeError(loc(id),'Integer overflow'); return Object.is(value,-0) ? 0 : value; };
   const arrays:VibeIntArray[]=[];
@@ -40,6 +40,11 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     enter:(id:number)=>{ if(depth>=MAX_CALL_DEPTH) throw new VibeError(loc(id),'Call depth limit exceeded'); depth++; },
     exit:()=>{ depth--; },
     step_v1:(id:number)=>budget.step(loc(id)),
+    f64_rem:(a:number,b:number,_id:number)=>a%b,
+    f64_to_int:(a:number,id:number)=>{budget.check(loc(id));const v=floatToInteger(a,loc(id));budget.check(loc(id));return v;},
+    f64_from_int:(a:number,id:number)=>{budget.check(loc(id));const v=checked(a,id);budget.check(loc(id));return v;},
+    f64_sqrt:(a:number,id:number)=>{budget.check(loc(id));const v=Math.sqrt(a);budget.check(loc(id));return v;},
+    f64_is_finite:(a:number,id:number)=>{budget.check(loc(id));const v=Number(Number.isFinite(a));budget.check(loc(id));return v;},
   };
   const module=new WebAssembly.Module(artifact.bytes as Uint8Array<ArrayBuffer>);
   // Backward guard, not a bytecode sandbox. Only accept output from trusted buildWasm.
@@ -47,13 +52,15 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
     throw new Error('Unmetered VIBE WASM: rebuild this artifact from source');
   const instance=new WebAssembly.Instance(module,{vibe});
   function validateResult(value:unknown):number { if (typeof value!=='number' || !Number.isSafeInteger(value)) throw new Error('WASM function returned an invalid int'); return Object.is(value,-0) ? 0 : value; }
-  function invoke(exportName:string,args:number[]):number {
+  function invoke(exportName:string,args:number[],result:'int'|'f64'='int'):number {
     const fn=instance.exports[exportName]; if (typeof fn!=='function') throw new Error(`Missing WASM export '${exportName}'`);
     if(active)throw new Error('Reentrant VIBE WASM invocation is not allowed');
     active=true;
     try {
       budget=new ExecutionBudget(options);
-      const value=validateResult(fn(...args));
+      const raw:unknown=fn(...args);
+      const value=result==='int'?validateResult(raw):raw;
+      if(typeof value!=='number')throw new Error('WASM function returned an invalid f64');
       budget.check(artifact.locations[0] ?? {file:'<wasm>',line:1,column:1});
       return value;
     } finally {
@@ -65,6 +72,13 @@ export function createWasmRuntime(artifact:WasmArtifact,write:(text:string)=>voi
   }
   return {
     runMain:()=>invoke('main',[]),
+    callNumeric:(name:string,args:number[]):number=>{
+      const signature=artifact.functions?.find(fn=>fn.name===name);
+      if(!signature || (signature.result!=='int'&&signature.result!=='f64') || signature.params.some(p=>p!=='int'&&p!=='f64'))throw new Error(`No exported numeric function '${name}'`);
+      if(args.length!==signature.params.length)throw new Error(`Function '${name}' expects ${signature.params.length} arguments, got ${args.length}`);
+      for(let i=0;i<args.length;i++)if(typeof args[i]!=='number'||(signature.params[i]==='int'&&!Number.isSafeInteger(args[i])))throw new Error(`Function '${name}' argument ${i+1} requires ${signature.params[i]==='int'?'a safe integer':'a number'}`);
+      return invoke(`vibe_${name}`,args,signature.result);
+    },
     callInt:(name:string,args:number[]):number=>{
       const signature=artifact.functions?.find(fn=>fn.name===name);
       if (!signature || signature.result!=='int' || signature.params.some(p=>p!=='int')) throw new Error(`No exported int function '${name}'`);

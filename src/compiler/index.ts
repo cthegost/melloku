@@ -2,10 +2,10 @@ import { check } from './check';
 import { standardSignatures } from '../stdlib/signatures';
 import { Location, VibeError } from './diagnostics';
 export { Location, VibeError } from './diagnostics';
-type Token = { text: string; loc: Location; kind: 'id' | 'int' | 'string' | 'symbol' | 'eof' };
-export type Expr = { kind: 'literal'; value: number | boolean | string; loc: Location } | { kind: 'var'; name: string; loc: Location } | { kind: 'call'; name: string; args: Expr[]; loc: Location } | { kind: 'unary'; op: string; value: Expr; loc: Location } | { kind: 'binary'; op: string; left: Expr; right: Expr; loc: Location };
+type Token = { text: string; loc: Location; kind: 'id' | 'int' | 'f64' | 'string' | 'symbol' | 'eof' };
+export type Expr = { kind: 'literal'; value: number | boolean | string; literalType?: 'f64'; loc: Location } | { kind: 'var'; name: string; loc: Location } | { kind: 'call'; name: string; args: Expr[]; loc: Location } | { kind: 'unary'; op: string; value: Expr; loc: Location } | { kind: 'binary'; op: string; left: Expr; right: Expr; loc: Location };
 export type Stmt = { kind: 'let' | 'assign'; name: string; value: Expr; loc: Location } | { kind: 'return' | 'expr'; value: Expr; loc: Location } | { kind: 'if'; condition: Expr; yes: Stmt[]; no: Stmt[]; loc: Location } | { kind: 'while'; condition: Expr; body: Stmt[]; loc: Location };
-export type VibeType = 'int' | 'bool' | 'string' | 'int_array';
+export type VibeType = 'int' | 'f64' | 'bool' | 'string' | 'int_array';
 export type Parameter = { name: string; type: VibeType; loc: Location };
 export type Fn = { name: string; params: Parameter[]; result: VibeType; body: Stmt[]; loc: Location };
 export type Program = { functions: Fn[] };
@@ -35,7 +35,17 @@ function lex(source: string, file: string): Token[] {
       tokens.push({text,loc,kind:'string'}); continue;
     }
     if (/[A-Za-z_]/.test(c)) { let text = ''; while (i < source.length && /[A-Za-z0-9_]/.test(source[i] ?? '')) text += advance(); tokens.push({text,loc,kind:'id'}); continue; }
-    if (/[0-9]/.test(c)) { let text = ''; while (i < source.length && /[0-9]/.test(source[i] ?? '')) text += advance(); tokens.push({text,loc,kind:'int'}); continue; }
+    if (/[0-9]/.test(c)) {
+      let text=''; const digits=()=>{while(i<source.length && /[0-9]/.test(source[i] ?? ''))text+=advance();};
+      digits();let fraction=false;
+      if(source[i]==='.' && /[0-9]/.test(source[i+1] ?? '')) {fraction=true;text+=advance();digits();}
+      if(source[i]==='e' || source[i]==='E') {
+        fraction=true;text+=advance();if(source[i]==='+'||source[i]==='-')text+=advance();
+        if(!/[0-9]/.test(source[i] ?? ''))throw new VibeError(loc,'Invalid f64 exponent');
+        digits();
+      }
+      tokens.push({text,loc,kind:fraction?'f64':'int'});continue;
+    }
     const pair = source.slice(i,i+2); if (['==','!=','<=','>=','&&','||'].includes(pair)) { advance(); advance(); tokens.push({text:pair,loc,kind:'symbol'}); continue; }
     if ('(){};,:=+-*/%!<>'.includes(c)) { advance(); tokens.push({text:c,loc,kind:'symbol'}); continue; }
     throw new VibeError(loc, `Unexpected character ${JSON.stringify(c)}`);
@@ -51,7 +61,7 @@ class Parser {
   private expect(text: string): Token { const t=this.peek(); if (!this.match(text)) throw new VibeError(t.loc, `Expected '${text}', got '${t.text}'`); return t; }
   private id(): Token { const t=this.peek(); if (t.kind !== 'id' || keywords.has(t.text)) throw new VibeError(t.loc, `Expected identifier, got '${t.text}'`); return this.take(); }
   parse(): ModuleUnit { const imports: Import[]=[]; while (this.match('import')) { const token=this.peek(); if(token.kind!=='string') throw new VibeError(token.loc,'Expected import path string'); this.take(); if(!token.text || token.text.includes('\0')) throw new VibeError(token.loc,'Invalid import path'); this.expect(';'); imports.push({path:token.text,loc:token.loc}); } const functions: Fn[]=[]; while (this.peek().kind !== 'eof') { const loc=this.expect('fn').loc; const name=this.id().text; this.expect('('); const params: Parameter[]=[]; if ((this.peek().kind === 'string' || this.peek().text !== ')')) { do { const param=this.id(); this.expect(':'); params.push({name:param.text,type:this.type(),loc:param.loc}); } while (this.match(',')); } this.expect(')'); this.expect(':'); const result=this.type(); functions.push({name,params,result,body:this.block(),loc}); } return {imports,functions}; }
-  private type(): VibeType { const t=this.peek(); if (t.text !== 'int' && t.text !== 'bool' && t.text !== 'string' && t.text !== 'int_array') throw new VibeError(t.loc, `Expected type, got '${t.text}'`); this.take(); return t.text; }
+  private type(): VibeType { const t=this.peek(); if (t.text !== 'int' && t.text !== 'f64' && t.text !== 'bool' && t.text !== 'string' && t.text !== 'int_array') throw new VibeError(t.loc, `Expected type, got '${t.text}'`); this.take(); return t.text; }
   private block(): Stmt[] { this.expect('{'); const out: Stmt[]=[]; while ((this.peek().kind === 'string' || this.peek().text !== '}') && this.peek().kind !== 'eof') out.push(this.stmt()); this.expect('}'); return out; }
   private stmt(): Stmt { const t=this.peek();
     if (this.match('let')) { const name=this.id().text; this.expect('='); const value=this.expr(); this.expect(';'); return {kind:'let',name,value,loc:t.loc}; }
@@ -62,7 +72,7 @@ class Parser {
     const value=this.expr(); this.expect(';'); return {kind:'expr',value,loc:t.loc};
   }
   private expr(min=0): Expr { let left=this.unary(); const precedence: Record<string,number>={'||':1,'&&':2,'==':3,'!=':3,'<':4,'<=':4,'>':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6}; while (this.peek().kind !== 'string' && (precedence[this.peek().text] ?? 0) > min) { const op=this.take(); const right=this.expr(precedence[op.text]!); left={kind:'binary',op:op.text,left,right,loc:op.loc}; } return left; }
-  private unary(): Expr { const t=this.peek(); if (this.match('!') || this.match('-')) return {kind:'unary',op:t.text,value:this.unary(),loc:t.loc}; if (this.match('(')) { const e=this.expr(); this.expect(')'); return e; } if (t.kind === 'string') { this.take(); return {kind:'literal',value:t.text,loc:t.loc}; } if (t.kind === 'int') { this.take(); const value=Number(t.text); if (!Number.isSafeInteger(value)) throw new VibeError(t.loc,'Integer literal out of range'); return {kind:'literal',value,loc:t.loc}; } if (this.match('true')) return {kind:'literal',value:true,loc:t.loc}; if (this.match('false')) return {kind:'literal',value:false,loc:t.loc}; const name=this.id().text; if (!this.match('(')) return {kind:'var',name,loc:t.loc}; const args: Expr[]=[]; if ((this.peek().kind === 'string' || this.peek().text !== ')')) { do { args.push(this.expr()); } while (this.match(',')); } this.expect(')'); return {kind:'call',name,args,loc:t.loc}; }
+  private unary(): Expr { const t=this.peek(); if (this.match('!') || this.match('-')) return {kind:'unary',op:t.text,value:this.unary(),loc:t.loc}; if (this.match('(')) { const e=this.expr(); this.expect(')'); return e; } if (t.kind === 'string') { this.take(); return {kind:'literal',value:t.text,loc:t.loc}; } if(t.kind==='f64'){this.take();const value=Number(t.text);if(!Number.isFinite(value))throw new VibeError(t.loc,'f64 literal out of range');return {kind:'literal',literalType:'f64',value,loc:t.loc};} if (t.kind === 'int') { this.take(); const value=Number(t.text); if (!Number.isSafeInteger(value)) throw new VibeError(t.loc,'Integer literal out of range'); return {kind:'literal',value,loc:t.loc}; } if (this.match('true')) return {kind:'literal',value:true,loc:t.loc}; if (this.match('false')) return {kind:'literal',value:false,loc:t.loc}; const name=this.id().text; if (!this.match('(')) return {kind:'var',name,loc:t.loc}; const args: Expr[]=[]; if ((this.peek().kind === 'string' || this.peek().text !== ')')) { do { args.push(this.expr()); } while (this.match(',')); } this.expect(')'); return {kind:'call',name,args,loc:t.loc}; }
 }
 export type Import = {path:string;loc:Location};
 export type ModuleUnit = {imports:Import[];functions:Fn[]};
@@ -72,9 +82,9 @@ export function compile(source: string, file = '<input>'): Program { const unit=
 export function compileProject(entry:string,load:(file:string)=>string,resolve:(from:string,path:string)=>string):Program {
   const visiting=new Set<string>(),visited=new Set<string>(),functions:Fn[]=[];
   function visit(file:string,via?:Location):void {
-    if(visiting.has(file)) throw new VibeError(via??{file,line:1,column:1},`Circular import '${file}'`);
+    if(visiting.has(file)) throw new VibeError(via??{file,line:1,column:1},`Circular import '${file}'`,'MK_IMPORT');
     if(visited.has(file))return;
-    let source:string;try{source=load(file);}catch(error:unknown){if(!via)throw error;throw new VibeError(via,`Cannot read import '${file}': ${error instanceof Error?error.message:String(error)}`);}
+    let source:string;try{source=load(file);}catch(error:unknown){if(!via)throw error;throw new VibeError(via,`Cannot read import '${file}': ${error instanceof Error?error.message:String(error)}`,'MK_IMPORT');}
     visiting.add(file);const unit=parseModule(source,file);
     for(const dependency of unit.imports)visit(resolve(file,dependency.path),dependency.loc);
     functions.push(...unit.functions);visiting.delete(file);visited.add(file);

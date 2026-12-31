@@ -2,14 +2,7 @@
 import { readFileSync, openSync, readSync, fstatSync, closeSync, constants } from 'node:fs';
 import { compileProject, VibeError } from './compiler';
 import { dirname, resolve } from 'node:path';
-import { run } from './runtime';
-import { executionOptionsFromEnv } from './runtime/limits';
-import { standardLibrary } from './stdlib';
-import { readLineFromFd } from './input';
-import { lower } from './ir';
-import { buildWasm, runWasm, wasmBuildOptionsFromEnv } from './wasm';
-import { packageWasm } from './wasm/package';
-import { buildNative, nativePackageOptionsFromEnv } from './native/package';
+import type { DiagnosticCode, Location } from './compiler/diagnostics';
 
 const MAX_NATIVE_FILE_BYTES=1024*1024;
 const MAX_NATIVE_SOURCE_BYTES=4*MAX_NATIVE_FILE_BYTES;
@@ -34,13 +27,24 @@ Usage: melloku <command> <file>
 Commands:
   run <file>    Check and run a Melloku program
   check <file>  Check a Melloku program without running it
+  check --json <file>  Write a versioned JSON check result to stdout (no execution)
   wasm <file>   Check and run a program using WebAssembly
   build-wasm <file> <directory>  Create a runnable WASM package
   build-native <file> <export> <directory>  Experimental macOS arm64/x64 or Linux x64 AOT
   help          Show this help
 
 Shortcut: melloku <file> runs the program. New files: .mku; legacy .vibe remains supported.\nLocal commands: npm run melloku -- ... or npm run vibe -- ...\nWASM build option: MELLOKU_WASM_ARITHMETIC=inline|host (default inline).\nNative build options: MELLOKU_NATIVE_OPTIMIZATION=stock|s1 (default stock), MELLOKU_NATIVE_TARGET=darwin-arm64|darwin-x64|linux-x64 (default current host; no cross-OS builds).\nLegacy VIBE_* environment names remain accepted; conflicting aliases are rejected.`;
-const args=process.argv.slice(2);
+type CheckDiagnostic = {
+  code: DiagnosticCode | 'MK_INPUT' | 'MK_USAGE' | 'MK_INTERNAL';
+  severity: 'error'; message: string; location: Location | null;
+};
+function reportCheck(diagnostic?:CheckDiagnostic):void {
+  const diagnostics=diagnostic ? [diagnostic] : [];
+  console.log(JSON.stringify({schemaVersion:1,ok:diagnostics.length===0,diagnostics}));
+}
+const rawArgs=process.argv.slice(2);
+const jsonCheck=rawArgs[0]==='check' && rawArgs.includes('--json');
+const args=jsonCheck ? rawArgs.filter(arg=>arg!=='--json') : rawArgs;
 if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] === '-h')) {
   console.log(usage);
 } else {
@@ -48,8 +52,9 @@ if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] 
   const file = args.length === 1 ? args[0] : args[1];
   const building = command === 'build-wasm';
   const nativeBuilding = command === 'build-native';
-  if ((command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
-    console.error(usage);
+  if ((jsonCheck && (rawArgs.length!==3 || args.length!==2)) || (command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
+    if(jsonCheck)reportCheck({code:'MK_USAGE',severity:'error',message:'Usage: melloku check --json <file>',location:null});
+    else console.error(usage);
     process.exitCode=2;
   } else {
     let source: string | undefined;
@@ -67,13 +72,20 @@ if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] 
         sources.set(path,text);return text;
       },(from,path)=>resolve(dirname(from),path));
       source=sources.get(entry);
-      if (command === 'run') run(program,standardLibrary(text=>process.stdout.write(text),()=>readLineFromFd(0)),executionOptionsFromEnv(process.env));
-      else if (building) { packageWasm(buildWasm(lower(program),wasmBuildOptionsFromEnv(process.env)),args[2]!); console.log(`Built: ${args[2]}`); }
-      else if (nativeBuilding) { buildNative(lower(program),args[2]!,args[3]!,nativePackageOptionsFromEnv(process.env)); console.log(`Built native: ${args[3]}`); }
-      else if (command === 'wasm') runWasm(buildWasm(lower(program),wasmBuildOptionsFromEnv(process.env)),text=>process.stdout.write(text),()=>readLineFromFd(0),executionOptionsFromEnv(process.env));
+      if(command!=='check'){
+        const {execute}=require('./cli-execute') as typeof import('./cli-execute');
+        execute(command,program,args);
+      }
+      else if(jsonCheck)reportCheck();
       else console.log(`OK: ${file}`);
     } catch (error:unknown) {
-      if (error instanceof VibeError) {
+      if(jsonCheck){
+        if(error instanceof VibeError)reportCheck({code:error.code,severity:'error',message:error.detail,location:error.location});
+        else {
+          const io=error instanceof Error && 'syscall' in error && 'code' in error;
+          reportCheck({code:io?'MK_INPUT':'MK_INTERNAL',severity:'error',message:error instanceof Error?error.message:String(error),location:null});
+        }
+      } else if (error instanceof VibeError) {
         console.error(error.message);
         let errorSource=source;
         if(error.location.file!==resolve(file)||errorSource===undefined){try{errorSource=nativeBuilding?readNativeText(error.location.file,MAX_NATIVE_FILE_BYTES).text:readFileSync(error.location.file,'utf8');}catch{errorSource=undefined;}}

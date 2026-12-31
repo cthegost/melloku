@@ -1,0 +1,20 @@
+// Fractional ROI overlap, in pixel coordinates. Preconditions: all coordinates
+// and extents finite; widths/heights strictly positive. Return fraction of A
+// inside B, on ordinary bounded frame rectangles. No integer pixel rounding.
+fn roi_overlap(ax:f64, ay:f64, aw:f64, ah:f64, bx:f64, by:f64, bw:f64, bh:f64):f64 {
+  let left = ax;
+  if (bx > left) { left = bx; }
+  let top = ay;
+  if (by > top) { top = by; }
+  let right = ax + aw;
+  if (bx + bw < right) { right = bx + bw; }
+  let bottom = ay + ah;
+  if (by + bh < bottom) { bottom = by + bh; }
+  if (right <= left || bottom <= top) { return 0.0; }
+  return (right - left) * (bottom - top) / (aw * ah);
+}
+
+fn main():int {
+  print(roi_overlap(0.25, 0.5, 3.5, 2.0, 0.5, 1.0, 2.25, 1.0));
+  return 0;
+}

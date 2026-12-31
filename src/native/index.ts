@@ -14,8 +14,9 @@ export function nativeBuildOptionsFromEnv(env:Readonly<Record<string,string|unde
   return {optimization:value};
 }
 type EmitFlavor = Readonly<{suffix?:string;calleeSuffix?:string;quiet?:boolean;proofs?:ReadonlySet<number>}>;
-const primitive=new Set<VibeType>(['int','bool','int_array']);
-const builtinNames=new Set(['print','int_array_new','int_array_length','int_array_get','int_array_set']);
+const primitive=new Set<VibeType>(['int','bool','int_array','f64']);
+const floatBuiltins:Readonly<Record<string,string>>={to_f64:'v_f64_from_int',to_int:'v_f64_to_int',sqrt:'v_f64_sqrt',is_finite:'v_f64_is_finite'};
+const builtinNames=new Set(['print','int_array_new','int_array_length','int_array_get','int_array_set',...Object.keys(floatBuiltins)]);
 const binaryMath:Readonly<Record<string,string>>={'+':'v_add','-':'v_sub','*':'v_mul','/':'v_div','%':'v_rem'};
 const comparisons=new Set(['<','>','<=','>=','==','!=']);
 const nativeBuiltins:Readonly<Record<string,string>>={
@@ -33,6 +34,14 @@ function integer(value:number|boolean|string,loc:Location):string {
   const num=typeof value==='boolean'?Number(value):value;
   requireCondition(typeof num==='number' && Number.isSafeInteger(num),'Invalid checked IR constant at '+loc.file);
   return num<0?'(-INT64_C('+String(-num)+'))':'INT64_C('+String(num)+')';
+}
+// Emit an exact C17 hexadecimal literal using the already-rounded IEEE bits.
+function floatLiteral(value:number|boolean|string):string {
+  requireCondition(typeof value==='number'&&Number.isFinite(value),'Invalid checked f64 constant');
+  const view=new DataView(new ArrayBuffer(8));view.setFloat64(0,value,false);
+  const bits=view.getBigUint64(0,false),exp=Number((bits>>52n)&0x7ffn);
+  const fraction=(bits&0xfffffffffffffn).toString(16).padStart(13,'0');
+  return ((bits>>63n)?'-':'')+'0x'+(exp===0?'0':'1')+'.'+fraction+'p'+(exp===0?-1022:exp-1023);
 }
 function cString(value:string):string {
   // Octal escapes for every UTF-8 byte; paths cannot introduce C syntax.
@@ -54,8 +63,9 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   }
   const start=byName.get(entryName);
   if(!start)throw new Error('AOT requires an exported int function with int arguments: '+entryName);
+  if([start.f.result,...start.f.params].includes('f64'))unsupported(start.f.loc,'the native public entry still requires int arguments and result; f64 is supported internally');
   if(start.f.result!=='int'||start.f.params.some(t=>t!=='int'))unsupported(start.f.loc,'AOT requires an exported int function with int arguments');
-  const selected=new Map<string,Item>();let instructions=0;
+  const selected=new Map<string,Item>();let instructions=0,hasFloat=false;
   function visit(item:Item):void {
     const {f}=item;
     if(selected.has(f.name))return;
@@ -65,14 +75,18 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     instructions+=f.code.length;
     requireCondition(f.params.length<=f.locals.length && f.steps.length<=f.code.length,'Invalid checked IR locals or metering');
     if(f.locals.length>MAX_FRAME_VALUES)limit(f.loc,'too many locals');
-    if(![...f.params,...f.locals,f.result].every(t=>primitive.has(t)))unsupported(f.loc,'string types are outside the int/bool/array subset');
+    if([...f.params,...f.locals,f.result].includes('f64'))hasFloat=true;
+    if(![...f.params,...f.locals,f.result].every(t=>primitive.has(t)))unsupported(f.loc,'string types are outside the numeric/bool/int_array subset');
     // Reject unsupported operations in the selected functions, including dead branches.
     for(const ins of f.code){
+      if(ins.op==='const'&&ins.type==='f64'||(ins.op==='binary'||ins.op==='unary')&&(ins.operandType==='f64'||ins.resultType==='f64')||ins.op==='call'&&(ins.argumentTypes.includes('f64')||ins.resultType==='f64'))
+        hasFloat=true;
       if(ins.op==='const'&&!primitive.has(ins.type))unsupported(ins.loc,'string literal');
       if((ins.op==='binary'||ins.op==='unary')&&(!primitive.has(ins.operandType)||!primitive.has(ins.resultType)||ins.operandType==='int_array'))unsupported(ins.loc,'operator on '+ins.operandType);
       if(ins.op==='call'){
         if(![...ins.argumentTypes,ins.resultType].every(t=>primitive.has(t)))unsupported(ins.loc,'string I/O or string operation');
         if(builtinNames.has(ins.name)){
+          if(ins.name==='print'&&ins.argumentTypes[0]==='f64')unsupported(ins.loc,'f64 print formatting is not supported by native AOT yet; use WASM or an explicit checked to_int');
           if(ins.name==='print'&&ins.argumentTypes[0]!=='int'&&ins.argumentTypes[0]!=='bool')unsupported(ins.loc,'print type');
         }else{
           const callee=byName.get(ins.name);
@@ -113,28 +127,61 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       if(v.op==='jump')pending.push([target(v.label),next]);
       else {pending.push([i+1,next]);if(v.op==='jump_if_true'||v.op==='jump_if_false')pending.push([target(v.label),next]);}
     }
-    const l=(i:number)=>'l_'+i, s=(i:number)=>'s_'+i;
-    const signature='static vi '+ident(id)+(flavor.suffix??'')+'(VCtx *c'+f.params.map((_,n)=>', vi '+l(n)).join('')+')';
-    const code=[signature+' {', ...f.locals.slice(f.params.length).map((_,i)=>'  vi '+l(i+f.params.length)+'=0;'), ...Array.from({length:max},(_,i)=>'  vi '+s(i)+'=0;')];
+    // A numeric graph gets a typed virtual stack. Integer-only graphs retain
+    // the original scalar C slots, and all prior checked arithmetic/proofs.
+    const stacks=new Map<number,VibeType[]>();
+    if(hasFloat) {
+      const pending:[number,VibeType[]][]=[[0,[]]];
+      while(pending.length){
+        const [i,stack]=pending.pop()!,old=stacks.get(i);
+        if(old){requireCondition(old.length===stack.length&&old.every((t,k)=>t===stack[k]),'IR stack type mismatch');continue;}
+        requireCondition(height.get(i)===stack.length,'IR stack height/type mismatch');stacks.set(i,stack);
+        const v=f.code[i]!,next=[...stack];
+        const take=(expected?:VibeType)=>{const actual=next.pop();requireCondition(actual!==undefined&&(!expected||actual===expected),'Invalid typed IR operand');return actual;};
+        switch(v.op){
+          case 'const':next.push(v.type);break;
+          case 'load':requireCondition(f.locals[v.slot]!==undefined,'Invalid local');next.push(f.locals[v.slot]!);break;
+          case 'store':take(f.locals[v.slot]);break;
+          case 'pop':take();break;
+          case 'unary':take(v.operandType);next.push(v.resultType);break;
+          case 'binary':take(v.operandType);take(v.operandType);next.push(v.resultType);break;
+          case 'call':for(let k=v.argumentTypes.length-1;k>=0;k--)take(v.argumentTypes[k]);next.push(v.resultType);break;
+          case 'jump_if_false':case 'jump_if_true':take('bool');break;
+          case 'return':take(f.result);continue;
+        }
+        if(v.op==='jump')pending.push([target(v.label),next]);
+        else {pending.push([i+1,next]);if(v.op==='jump_if_true'||v.op==='jump_if_false')pending.push([target(v.label),next]);}
+      }
+    }
+    const l=(i:number)=>'l_'+i, s=(i:number,type?:VibeType)=>'s_'+i+(hasFloat&&type?type==='f64'?'.f':'.i':'');
+    const ctype=(type:VibeType)=>type==='f64'?'double':'vi';
+    const signature='static '+ctype(f.result)+' '+ident(id)+(flavor.suffix??'')+'(VCtx *c'+f.params.map((t,n)=>', '+ctype(t)+' '+l(n)).join('')+')';
+    const code=[signature+' {', ...f.locals.slice(f.params.length).map((t,i)=>'  '+ctype(t)+' '+l(i+f.params.length)+'=0;'), ...Array.from({length:max},(_,i)=>'  '+(hasFloat?'VSlot '+s(i)+'={.i=0};':'vi '+s(i)+'=0;'))];
     f.code.forEach((v:Instruction,i:number)=>{
       const h=height.get(i);if(h===undefined)return;const pos=loc(v.loc);
       code.push('L_'+i+': ;');const step=f.steps[i];if(step)code.push('  '+(flavor.quiet?'v_step_quiet':'v_step')+'(c,'+loc(step)+');');
-      const append=(line:string)=>code.push('  '+line), lhs=s(h-2),rhs=s(h-1);
+      const append=(line:string)=>code.push('  '+line),before=stacks.get(i);
+      const lhs=s(h-2,before?.[h-2]),rhs=s(h-1,before?.[h-1]);
       switch(v.op){
-        case 'const':append(s(h)+'='+integer(v.value,v.loc)+';');break;
+        case 'const':append(s(h,v.type)+'='+(v.type==='f64'?floatLiteral(v.value):integer(v.value,v.loc))+';');break;
         case 'load':case 'store':{
           requireCondition(Number.isSafeInteger(v.slot)&&v.slot>=0&&v.slot<f.locals.length,'Invalid IR local slot');
-          if(v.op==='load')append(s(h)+'='+l(v.slot)+';');else append(l(v.slot)+'='+rhs+';');break;
+          if(v.op==='load')append(s(h,f.locals[v.slot])+'='+l(v.slot)+';');else append(l(v.slot)+'='+rhs+';');break;
         }
         case 'pop':case 'label':break;
         case 'return':append('return '+rhs+';');return;
         case 'unary':
-          if(v.operator==='-')append(rhs+'=v_neg(c,'+rhs+','+pos+');');
+          if(v.operator==='-')append(rhs+'='+(v.operandType==='f64'?'-'+rhs:'v_neg(c,'+rhs+','+pos+')')+';');
           else if(v.operator==='!')append(rhs+'=!'+rhs+';');
           else unsupported(v.loc,'unary '+v.operator);break;
         case 'binary':{
           const math=binaryMath[v.operator];
-          if(flavor.proofs?.has(i)){
+          if(v.operandType==='f64'){
+            const dest=s(h-2,v.resultType);
+            if(v.operator==='%')append(dest+'=fmod('+lhs+','+rhs+');');
+            else if(['+','-','*','/'].includes(v.operator)||comparisons.has(v.operator))append(dest+'=('+lhs+v.operator+rhs+');');
+            else unsupported(v.loc,'f64 binary '+v.operator);
+          }else if(flavor.proofs?.has(i)){
             // prove() uses the full mathematical BigInt bounds, with the
             // entry guard below. Never turn unproved arithmetic into C UB.
             requireCondition(v.operandType==='int' && v.resultType==='int' && ['+','-','*'].includes(v.operator),'Invalid native arithmetic proof');
@@ -148,14 +195,15 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
           append('if('+(v.op==='jump_if_false'?'!':'')+rhs+')goto L_'+target(v.label)+';');break;
         case 'call':{
           const count=v.argumentTypes.length,base=h-count;requireCondition(base>=0,'Invalid IR call stack');
-          const tail=Array.from({length:count},(_,n)=>','+s(base+n)).join('');
+          const tail=Array.from({length:count},(_,n)=>','+s(base+n,v.argumentTypes[n])).join('');
+          const dest=s(base,v.resultType);
           if(builtinNames.has(v.name)){
-            const fn=v.name==='print'?(v.argumentTypes[0]==='int'?'v_print_int':'v_print_bool'):nativeBuiltins[v.name];
-            requireCondition(fn!==undefined,'Invalid native builtin');append(s(base)+'='+fn+'(c'+tail+','+pos+');');
+            const fn=v.name==='print'?(v.argumentTypes[0]==='int'?'v_print_int':'v_print_bool'):floatBuiltins[v.name]??nativeBuiltins[v.name];
+            requireCondition(fn!==undefined,'Invalid native builtin');append(dest+'='+fn+'(c'+tail+','+pos+');');
           }else{
             const callee=selected.get(v.name);requireCondition(callee!==undefined,'Missing native callee');
             requireCondition(count===callee.f.params.length,'Invalid IR argument count');
-            append('v_enter(c,'+pos+');');append(s(base)+'='+ident(callee.id)+(flavor.calleeSuffix??'')+'(c'+tail+');');append('v_exit(c);');
+            append('v_enter(c,'+pos+');');append(dest+'='+ident(callee.id)+(flavor.calleeSuffix??'')+'(c'+tail+');');append('v_exit(c);');
           }break;
         }
       }
@@ -166,7 +214,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   const funcs=[...selected.values()].map(item=>emit(item)),exitLoc=loc(start.f.loc);
   const rows=locations.map(l=>'  {'+cString(l.file)+', '+l.line+', '+l.column+'}').join(',\n');
   const body=[
-    '/* Generated from trusted checked VIBE IR. */','#include "runtime.h"',
+    '/* Generated from trusted checked VIBE IR. */','#include "runtime.h"',...(hasFloat?['typedef union { vi i; double f; } VSlot;']:[]),
     funcs.map(f=>f.signature+';').join('\n'),funcs.map(f=>f.body).join('\n\n'),
     'static const struct { const char *file; unsigned line,column; } positions[]={\n'+rows+'\n};',
     '#define VIBE_ARGUMENT_COUNT '+start.f.params.length,
@@ -175,7 +223,9 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     '#include "runner.h"',''
   ].join('\n');
   if(Buffer.byteLength(body)>MAX_C_BYTES)limit(start.f.loc,'generated C is too large');
-  if(optimization==='stock')return body;
+  // The interval prover is only for checked integer graphs. A float graph
+  // uses stock emission even when S1 was requested, with all checks intact.
+  if(optimization==='stock'||hasFloat)return body;
   // Quiet functions are reachable only via the single validated context
   // selection before effects; no copying fuel into a separate frame/loop.
   const quiet=[...selected.values()].map(item=>emit(item,{suffix:'_q',calleeSuffix:'_q',quiet:true}));

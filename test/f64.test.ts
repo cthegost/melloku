@@ -1,0 +1,116 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { compile } from '../src/compiler';
+import { lower } from '../src/ir';
+import { run } from '../src/runtime';
+import { runIR } from '../src/ir-runtime';
+import { standardLibrary } from '../src/stdlib';
+import type { ExecutionOptions } from '../src/runtime/limits';
+import { buildWasm, createWasmRuntime } from '../src/wasm';
+import { emitNativeC } from '../src/native';
+
+function same(code:string,opts:ExecutionOptions={}){
+  const p=compile(code,'float.mku'),ir=lower(p);
+  function capture(fn:(write:(s:string)=>void)=>unknown){
+    let out='';try{return {value:fn(s=>out+=s),output:out};}catch(e){return {error:(e as Error).message,output:out};}
+  }
+  const ast=capture(w=>run(p,standardLibrary(w),opts));
+  assert.deepEqual(capture(w=>runIR(ir,standardLibrary(w),opts)),ast);
+  for(const mode of ['inline','host'] as const){
+    const art=buildWasm(ir,{integerArithmetic:mode});assert.ok(WebAssembly.validate(art.bytes as Uint8Array<ArrayBuffer>));
+    assert.deepEqual(capture(w=>createWasmRuntime(art,w,undefined,opts).runMain()),ast,mode);
+  }
+  return ast;
+}
+test('f64 remains a valid legacy identifier outside type positions',()=>{
+ assert.deepEqual(same('fn f64():int{return 5;} fn main():int{let x=f64();return x;}'),{value:5,output:''});
+ assert.deepEqual(same('fn main():int{let f64=1.5;return to_int(f64);}'),{value:1,output:''});
+});
+test('f64 syntax, inference, locals/calls/recursion, arithmetic, conversions, print and to_string',()=>{
+ const r=same(`fn sum(x:f64,n:int):f64 {
+  if(n==0){return x;}return sum(x+0.125,n-1);}
+ fn main():int{
+  let f=0.25;let i=0;
+  while(i<2){f=f+1.5;i=i+1;}
+  print(f);print(sum(1.0,4));print(2.5e-1+1E0);print(7.5%2.0);
+  print(sqrt(2.25));print(to_int(-3.9));print(to_f64(9007199254740991));
+  print("a"+to_string(1.25));print(f>=3.0 && f<4.0);return -7/3;}`);
+ assert.deepEqual(r,{value:-2,output:'3.25\n1.5\n1.25\n1.5\n1.5\n-3\n9007199254740991\na1.25\ntrue\n'});
+});
+test('f64 IEEE-754: infinities, NaN comparison, signed zero, subnormal and rounding',()=>{
+ const r=same(`fn main():int {
+   let inf=1.0/0.0;let nan=0.0/0.0;
+   print(inf);print(-inf);print(nan);print(nan==nan);print(nan!=nan);print(nan<=0.0);print(is_finite(inf));print(is_finite(1e-300));print(1.0/-0.0);print(sqrt(-1.0));print(1.0/sqrt(-0.0));
+   print(5e-324);print(1e-400);print(1e308*10.0);print(inf%1.0);print(0.1+0.2);return 0;
+ }`);
+ assert.deepEqual(r,{value:0,output:'Infinity\n-Infinity\nNaN\nfalse\ntrue\nfalse\nfalse\ntrue\n-Infinity\nNaN\n-Infinity\n5e-324\n0\nInfinity\nNaN\n0.30000000000000004\n'});
+});
+test('f64 rejects silent mixing, invalid exponent, out-of-range literals and forbidden narrowing',()=>{
+ for(const bad of ['1+1.0','1.0+1','1==1.0','to_f64(1.5)','to_int(1)','sqrt(4)','is_finite(1)','int_array_new(1.0)','1e+','1e400','9007199254740992','1.'])assert.throws(()=>compile('fn main():int{let a='+bad+';return 0;}'));
+ for(const expression of ['0.0/0.0','1.0/0.0','-1.0/0.0','9007199254740992.0','-9007199254740992.0']){
+  const r=same('fn main():int{print(1);return to_int('+expression+');}');assert.match((r as {error:string}).error,/f64 to int out of range/);assert.equal(r.output,'1\n');
+ }
+ assert.deepEqual(same('fn main():int{return to_int(-0.75);}'),{value:0,output:''});
+ assert.deepEqual(same('fn main():int{return to_int(9007199254740991.0);}'),{value:9007199254740991,output:''});
+ assert.match((same('fn main():int{return to_int(1.0)+9007199254740991;}')as {error:string}).error,/Integer overflow/);
+ assert.match((same('fn main():int{let x=to_f64(4);return 1/0;}')as {error:string}).error,/Division by zero/);
+});
+test('f64 shares exact fuel, output/allocation limits, cancellation and call depth with int',()=>{
+ const s='fn f(a:f64):f64{let b=to_string(a);print(b);return sqrt(a);} fn main():int{let i=0;while(i<3){let x=f(to_f64(i));i=i+1;}return i;}';
+ for(let i=0;i<32;i++)same(s,{maxSteps:i});
+ for(const cap of [0,1,18,19,53,54,55])same(s,{maxAllocationBytes:cap});
+ for(const cap of [0,1,2,5,6,7])same(s,{maxOutputBytes:cap});
+ same(s,{timeoutMs:0});same(s,{signal:AbortSignal.abort()});
+ same('fn f(x:f64):f64{return f(x);} fn main():int{let z=f(0.0);return 0;}');
+});
+test('typed numeric WASM host: mixed parameters, IEEE return, exact int return, failure/recovery',()=>{
+ const p=compile('fn ratio(a:int,b:f64):f64{return to_f64(a)/b;} fn floor(a:f64):int{return to_int(a);} fn neg(a:f64):f64{return -a;} fn id(a:f64):f64{return a;} fn boolf(a:bool):int{return 0;} fn main():int{return 2;}','host.mku');
+ const rt=createWasmRuntime(buildWasm(lower(p)),()=>{});
+ assert.equal(rt.callNumeric('ratio',[3,2.0]),1.5);
+ assert.equal(rt.callNumeric('ratio',[1,0]),Infinity);
+ assert.ok(Number.isNaN(rt.callNumeric('id',[NaN])));
+ assert.ok(Object.is(rt.callNumeric('neg',[0]),-0));
+ assert.ok(Object.is(rt.callNumeric('id',[-0]),-0));
+ for(const args of [[1.5,0],[NaN,0],[1],[1,0,2]])assert.throws(()=>rt.callNumeric('ratio',args));
+ assert.throws(()=>rt.callNumeric('id',['not a number' as unknown as number]));
+ assert.throws(()=>rt.callNumeric('floor',[Infinity]),/f64 to int out of range/);
+ assert.throws(()=>rt.callNumeric('boolf',[1]));assert.throws(()=>rt.callInt('ratio',[1,1]),/No exported int/);
+ assert.equal(rt.callNumeric('floor',[3.5]),3);assert.equal(rt.runMain(),2);
+ const flag=new Int32Array(new SharedArrayBuffer(4)),x=createWasmRuntime(buildWasm(lower(p)),()=>{},undefined,{cancelFlag:flag});
+ Atomics.store(flag,0,1);assert.throws(()=>x.callNumeric('id',[1.5]),/cancel/i);
+ Atomics.store(flag,0,0);assert.equal(x.callNumeric('id',[1.5]),1.5);
+});
+test('f64 ROI: real fractional rectangle intersection, asymmetric coverage, random bounded inputs',()=>{
+ const code=readFileSync('examples/roi-overlap.mku','utf8'),p=compile(code),rt=createWasmRuntime(buildWasm(lower(p)),()=>{});
+ let seed=5;const n=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%10000/8;};
+ const fixtures=[[0.25,0.5,3.5,2,0.5,1,2.25,1],[0.25,0.5,3.5,2,3.75,0.5,1,1],[0.25,0.5,3.5,2,-1,-1,50,50]];
+ for(let i=0;i<1024;i++)fixtures.push([n(),n(),n()+0.125,n()+0.125,n(),n(),n()+0.125,n()+0.125]);
+ for(const a of fixtures){const [x,y,w,h,bx,by,bw,bh]=a as [number,number,number,number,number,number,number,number];
+  const dx=Math.max(0,Math.min(x+w,bx+bw)-Math.max(x,bx)),dy=Math.max(0,Math.min(y+h,by+bh)-Math.max(y,by));
+  assert.equal(rt.callNumeric('roi_overlap',a),dx*dy/(w*h));
+ }
+ assert.equal(rt.callNumeric('roi_overlap',fixtures[0]!),2.25/7);assert.equal(rt.callNumeric('roi_overlap',fixtures[1]!),0);assert.equal(rt.callNumeric('roi_overlap',fixtures[2]!),1);
+});
+test('native float print and public float ABI fail explicitly even for unselected branch; internal floats allowed',()=>{
+ const ir=lower(compile('fn main():int{if(false){print(1.5);}return 0;} fn integer():int{return 2;}'));
+ for(const mode of ['stock','s1']as const){assert.throws(()=>emitNativeC(ir,'main',{optimization:mode}),/f64 print formatting is not supported by native AOT yet/);assert.match(emitNativeC(ir,'integer',{optimization:mode}),/vibe_entry/);}
+ const p=lower(compile('fn calc():f64{return 1.0;} fn main():int{return to_int(calc());}'));
+ assert.throws(()=>emitNativeC(p,'calc'),/native public entry still requires int/);
+ assert.match(emitNativeC(p,'main'),/VSlot/);
+});
+test('f64 CLI check, run, wasm, portable runner, and native diagnostic',()=>{
+ const root=mkdtempSync(join(tmpdir(),'melloku-f64-')),cli=resolve('dist/src/cli.js'),src=resolve('examples/roi-overlap.mku'),dest=join(root,'pack');
+ const cmd=(...args:string[])=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8',timeout:8000});
+ try{
+  const c=cmd('check','--json',src);assert.equal(c.status,0,c.stderr);assert.deepEqual(JSON.parse(c.stdout),{schemaVersion:1,ok:true,diagnostics:[]});
+  for(const mode of ['run','wasm']){const r=cmd(mode,src);assert.equal(r.status,0,r.stderr);assert.equal(r.stdout,String(2.25/7)+'\n');}
+  const b=cmd('build-wasm',src,dest);assert.equal(b.status,0,b.stderr);
+  const a=spawnSync(process.execPath,[join(dest,'run.cjs')],{encoding:'utf8'});assert.equal(a.status,0,a.stderr);assert.equal(a.stdout,String(2.25/7)+'\n');
+  const native=join(root,'native'),r=cmd('build-native',src,'main',native);assert.equal(r.status,1);assert.match(r.stderr,/f64 print formatting is not supported by native AOT yet/);assert.equal(existsSync(native),false);
+  const bad=join(root,'bad.mku');writeFileSync(bad,'fn main():int{return 1.5;}');const invalid=cmd('check','--json',bad);assert.equal(invalid.status,1);assert.equal(JSON.parse(invalid.stdout).diagnostics[0].code,'MK_TYPE');
+ }finally{rmSync(root,{recursive:true,force:true});}
+});

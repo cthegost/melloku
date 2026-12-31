@@ -73,9 +73,25 @@ function lex(source, file) {
         }
         if (/[0-9]/.test(c)) {
             let text = '';
-            while (i < source.length && /[0-9]/.test(source[i] ?? ''))
+            const digits = () => { while (i < source.length && /[0-9]/.test(source[i] ?? ''))
+                text += advance(); };
+            digits();
+            let fraction = false;
+            if (source[i] === '.' && /[0-9]/.test(source[i + 1] ?? '')) {
+                fraction = true;
                 text += advance();
-            tokens.push({ text, loc, kind: 'int' });
+                digits();
+            }
+            if (source[i] === 'e' || source[i] === 'E') {
+                fraction = true;
+                text += advance();
+                if (source[i] === '+' || source[i] === '-')
+                    text += advance();
+                if (!/[0-9]/.test(source[i] ?? ''))
+                    throw new diagnostics_1.VibeError(loc, 'Invalid f64 exponent');
+                digits();
+            }
+            tokens.push({ text, loc, kind: fraction ? 'f64' : 'int' });
             continue;
         }
         const pair = source.slice(i, i + 2);
@@ -135,7 +151,7 @@ class Parser {
         const result = this.type();
         functions.push({ name, params, result, body: this.block(), loc });
     } return { imports, functions }; }
-    type() { const t = this.peek(); if (t.text !== 'int' && t.text !== 'bool' && t.text !== 'string' && t.text !== 'int_array')
+    type() { const t = this.peek(); if (t.text !== 'int' && t.text !== 'f64' && t.text !== 'bool' && t.text !== 'string' && t.text !== 'int_array')
         throw new diagnostics_1.VibeError(t.loc, `Expected type, got '${t.text}'`); this.take(); return t.text; }
     block() { this.expect('{'); const out = []; while ((this.peek().kind === 'string' || this.peek().text !== '}') && this.peek().kind !== 'eof')
         out.push(this.stmt()); this.expect('}'); return out; }
@@ -191,6 +207,12 @@ class Parser {
     } if (t.kind === 'string') {
         this.take();
         return { kind: 'literal', value: t.text, loc: t.loc };
+    } if (t.kind === 'f64') {
+        this.take();
+        const value = Number(t.text);
+        if (!Number.isFinite(value))
+            throw new diagnostics_1.VibeError(t.loc, 'f64 literal out of range');
+        return { kind: 'literal', literalType: 'f64', value, loc: t.loc };
     } if (t.kind === 'int') {
         this.take();
         const value = Number(t.text);
@@ -214,7 +236,7 @@ function compileProject(entry, load, resolve) {
     const visiting = new Set(), visited = new Set(), functions = [];
     function visit(file, via) {
         if (visiting.has(file))
-            throw new diagnostics_1.VibeError(via ?? { file, line: 1, column: 1 }, `Circular import '${file}'`);
+            throw new diagnostics_1.VibeError(via ?? { file, line: 1, column: 1 }, `Circular import '${file}'`, 'MK_IMPORT');
         if (visited.has(file))
             return;
         let source;
@@ -224,7 +246,7 @@ function compileProject(entry, load, resolve) {
         catch (error) {
             if (!via)
                 throw error;
-            throw new diagnostics_1.VibeError(via, `Cannot read import '${file}': ${error instanceof Error ? error.message : String(error)}`);
+            throw new diagnostics_1.VibeError(via, `Cannot read import '${file}': ${error instanceof Error ? error.message : String(error)}`, 'MK_IMPORT');
         }
         visiting.add(file);
         const unit = parseModule(source, file);

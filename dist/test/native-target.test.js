@@ -94,7 +94,7 @@ function exec(path, args, cwd, env = process.env) {
         node_assert_1.strict.equal(meta.binary.sha256, sha(binary));
         for (const n of ['program.c', 'runtime.h', 'runner.h'])
             node_assert_1.strict.equal(meta.inputs[n], sha((0, node_fs_1.readFileSync)((0, node_path_1.join)(dest, n))));
-        node_assert_1.strict.deepEqual((0, node_fs_1.readdirSync)(dest).sort(), ['program', 'program.c', 'runner.h', 'runtime.h', 'target.json']);
+        node_assert_1.strict.deepEqual((0, node_fs_1.readdirSync)(dest).sort(), ['MELLOKU-LICENSE.txt', 'program', 'program.c', 'runner.h', 'runtime.h', 'target.json']);
         if (target === 'linux-x64')
             node_assert_1.strict.equal(meta.compiler.argv.at(-1), '-lm');
         else

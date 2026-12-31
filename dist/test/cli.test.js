@@ -167,3 +167,88 @@ function invoke(...args) { return (0, node_child_process_1.spawnSync)(process.ex
         (0, node_fs_1.rmSync)(dir, { recursive: true, force: true });
     }
 });
+(0, node_test_1.test)('machine check emits one JSON value, never runs code, and accepts either flag position', () => {
+    const dir = (0, node_fs_1.mkdtempSync)((0, node_path_1.join)((0, node_os_1.tmpdir)(), 'melloku-json-'));
+    const entry = (0, node_path_1.join)(dir, 'a file.mku');
+    try {
+        (0, node_fs_1.writeFileSync)(entry, 'fn main(): int { print(99); return 1/0; }');
+        for (const args of [['--json', entry], [entry, '--json']]) {
+            const r = invoke('check', ...args);
+            node_assert_1.strict.equal(r.status, 0);
+            node_assert_1.strict.equal(r.stderr, '');
+            node_assert_1.strict.deepEqual(JSON.parse(r.stdout), { schemaVersion: 1, ok: true, diagnostics: [] });
+        }
+    }
+    finally {
+        (0, node_fs_1.rmSync)(dir, { recursive: true, force: true });
+    }
+});
+(0, node_test_1.test)('machine check identifies imported file, reports original position, handles edits and preserves text mode', () => {
+    const dir = (0, node_fs_1.mkdtempSync)((0, node_path_1.join)((0, node_os_1.tmpdir)(), 'melloku-json-'));
+    const entry = (0, node_path_1.join)(dir, 'a.mku'), dep = (0, node_path_1.join)(dir, 'lib.vibe');
+    try {
+        (0, node_fs_1.writeFileSync)(entry, 'import "lib.vibe"; fn main(): int {return helper();}');
+        (0, node_fs_1.writeFileSync)(dep, 'fn helper(): int {\r\n  return missing;\r\n}');
+        const read = () => {
+            const r = invoke('check', '--json', entry);
+            node_assert_1.strict.equal(r.status, 1);
+            node_assert_1.strict.equal(r.stderr, '');
+            const report = JSON.parse(r.stdout);
+            node_assert_1.strict.equal(report.schemaVersion, 1);
+            node_assert_1.strict.equal(report.ok, false);
+            node_assert_1.strict.equal(report.diagnostics.length, 1);
+            return report.diagnostics[0];
+        };
+        node_assert_1.strict.deepEqual(read(), { code: 'MK_UNKNOWN_NAME', severity: 'error', message: "Unknown variable 'missing'", location: { file: dep, line: 2, column: 10 } });
+        const plain = invoke('check', entry);
+        node_assert_1.strict.equal(plain.status, 1);
+        node_assert_1.strict.equal(plain.stdout, '');
+        node_assert_1.strict.match(plain.stderr, /return missing;\n\s+\^/);
+        (0, node_fs_1.writeFileSync)(dep, 'fn helper(): int {return true;}');
+        node_assert_1.strict.equal(read().code, 'MK_TYPE');
+        (0, node_fs_1.writeFileSync)(dep, 'fn helper(): int {return @;}');
+        node_assert_1.strict.equal(read().code, 'MK_SOURCE');
+        (0, node_fs_1.writeFileSync)(dep, 'import "a.mku"; fn helper(): int {return 1;}');
+        node_assert_1.strict.equal(read().code, 'MK_IMPORT');
+        (0, node_fs_1.rmSync)(dep);
+        const absent = read();
+        node_assert_1.strict.equal(absent.code, 'MK_IMPORT');
+        node_assert_1.strict.equal(absent.location.file, entry);
+        (0, node_fs_1.writeFileSync)(dep, 'fn helper(): int {return 1;}');
+        node_assert_1.strict.equal(invoke('check', '--json', entry).status, 0);
+    }
+    finally {
+        (0, node_fs_1.rmSync)(dir, { recursive: true, force: true });
+    }
+});
+(0, node_test_1.test)('machine check reports I/O and malformed invocations without mixing human text into stdout', () => {
+    const dir = (0, node_fs_1.mkdtempSync)((0, node_path_1.join)((0, node_os_1.tmpdir)(), 'melloku-json-'));
+    const absent = (0, node_path_1.join)(dir, 'missing.mku');
+    try {
+        const r = invoke('check', '--json', absent);
+        node_assert_1.strict.equal(r.status, 1);
+        node_assert_1.strict.equal(r.stderr, '');
+        node_assert_1.strict.equal(JSON.parse(r.stdout).diagnostics[0].code, 'MK_INPUT');
+        node_assert_1.strict.equal(JSON.parse(r.stdout).diagnostics[0].location, null);
+        for (const args of [['--json'], ['--json', '--json', absent], ['--json', absent, 'extra'], ['--json', '--other']]) {
+            const bad = invoke('check', ...args);
+            node_assert_1.strict.equal(bad.status, 2);
+            node_assert_1.strict.equal(bad.stderr, '');
+            node_assert_1.strict.equal(JSON.parse(bad.stdout).diagnostics[0].code, 'MK_USAGE');
+        }
+        node_assert_1.strict.equal(invoke('run', '--json', absent).status, 2);
+    }
+    finally {
+        (0, node_fs_1.rmSync)(dir, { recursive: true, force: true });
+    }
+});
+(0, node_test_1.test)('plain and JSON static checks leave the execution backend unloaded', () => {
+    const entry = (0, node_path_1.resolve)('examples/checked-squares.mku');
+    for (const flags of [[], ['--json']]) {
+        const probe = "process.argv=[process.execPath,...process.argv.slice(1)];require(process.argv[1]);" +
+            "process.stderr.write(String(Boolean(require.cache[require.resolve('./dist/src/cli-execute')])));";
+        const r = (0, node_child_process_1.spawnSync)(process.execPath, ['-e', probe, cli, 'check', ...flags, entry], { encoding: 'utf8' });
+        node_assert_1.strict.equal(r.status, 0);
+        node_assert_1.strict.equal(r.stderr, 'false');
+    }
+});

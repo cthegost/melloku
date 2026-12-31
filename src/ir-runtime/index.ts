@@ -17,14 +17,14 @@ export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFuncti
   function integer(v:Value,loc:Location):number { if (typeof v !== 'number') throw new VibeError(loc,'Expected integer'); return v; }
   function boolean(v:Value,loc:Location):boolean { if (typeof v !== 'boolean') throw new VibeError(loc,'Expected boolean'); return v; }
   function checked(v:number,loc:Location):number { if (!Number.isSafeInteger(v)) throw new VibeError(loc,'Integer overflow'); return Object.is(v,-0) ? 0 : v; }
-  function binary(op:string,a:Value,b:Value,loc:Location):Value {
+  function binary(op:string,a:Value,b:Value,loc:Location,float:boolean):Value {
     if (op==='==' || op==='!=') { if (typeof a !== typeof b) throw new VibeError(loc,'Equality operands must have the same type'); return op==='==' ? a===b : a!==b; }
     if (op==='+' && typeof a==='string' && typeof b==='string') return budget.concat(a,b,loc);
     const x=integer(a,loc), y=integer(b,loc);
     switch(op) {
-      case '+': return checked(x+y,loc); case '-': return checked(x-y,loc); case '*': return checked(x*y,loc);
-      case '/': if (y===0) throw new VibeError(loc,'Division by zero'); return checked(Math.trunc(x/y),loc);
-      case '%': if (y===0) throw new VibeError(loc,'Division by zero'); return checked(x%y,loc);
+      case '+': return float?x+y:checked(x+y,loc); case '-': return float?x-y:checked(x-y,loc); case '*': return float?x*y:checked(x*y,loc);
+      case '/': if(float)return x/y; if (y===0) throw new VibeError(loc,'Division by zero'); return checked(Math.trunc(x/y),loc);
+      case '%': if(float)return x%y; if (y===0) throw new VibeError(loc,'Division by zero'); return checked(x%y,loc);
       case '<': return x<y; case '<=': return x<=y; case '>': return x>y; case '>=': return x>=y;
       default: throw new VibeError(loc,`Unknown operator '${op}'`);
     }
@@ -50,8 +50,8 @@ export function runIR(program:IRProgram, natives:ReadonlyMap<string,NativeFuncti
         case 'load': { const v=locals[ins.slot]; if (v===undefined) throw new Error('IR uninitialized local'); stack.push(v); break; }
         case 'store': locals[ins.slot]=pop(); break;
         case 'pop': pop(); break;
-        case 'unary': { const v=pop(); stack.push(ins.operator==='!' ? !boolean(v,ins.loc) : checked(-integer(v,ins.loc),ins.loc)); break; }
-        case 'binary': { const b=pop(), a=pop(); stack.push(binary(ins.operator,a,b,ins.loc)); break; }
+        case 'unary': { const v=pop(); stack.push(ins.operator==='!' ? !boolean(v,ins.loc) : ins.operandType==='f64' ? -integer(v,ins.loc) : checked(-integer(v,ins.loc),ins.loc)); break; }
+        case 'binary': { const b=pop(), a=pop(); stack.push(binary(ins.operator,a,b,ins.loc,ins.operandType==='f64')); break; }
         case 'call': { const params:Value[]=[]; for (let i=0;i<ins.argumentTypes.length;i++) params.push(pop()); params.reverse(); stack.push(call(ins.name,params,ins.loc)); break; }
         case 'jump': pc=target(ins.label); break;
         case 'jump_if_false': if (!boolean(pop(),ins.loc)) pc=target(ins.label); break;

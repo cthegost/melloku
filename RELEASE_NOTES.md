@@ -1,4 +1,21 @@
-# Melloku 0.2.0 pre-release notes
+# dev.2: Native internal f64 (experimental)
+
+- Typed stack/local layout in native graphs containing floats; exact literals, strict floating operations and explicit checked conversions.
+- Legacy int native entry, stock/S1 for pure integer graphs; S1 falls back to stock when floats are present.
+- Public f64 native ABI and float output formatting still unsupported; explicit diagnostics rather than coercion.
+
+# dev.1: Experimental floating-point type
+
+- Static `f64` type with binary64 semantics and explicit checked conversion, AST/IR/WASM.
+- Native reachable f64 rejected before compilation; original int ABI remains supported.
+- Typed numeric WASM calls, original integer host and legacy artifacts remain compatible.
+
+# Unreleased changes
+
+- Opt-in versioned JSON diagnostics for the existing checker, with no change to default frontend or runtime semantics.
+- Project-owned code in this candidate is source-available under MITNC-1.0; the already published v0.2.0 remains MIT. No new release or registry package has been published.
+
+## Melloku 0.2.0 pre-release notes (historical)
 
 - Public-facing name Melloku; preferred file extension .mku. Legacy .vibe, local vibe CLI, VIBE_* environment names and WASM ABI v1 retained.
 - Checked arithmetic/limits (P0/P1), static types, AST/IR/WASM. Experimental native C17 AOT: macOS arm64, macOS x64 via actual Rosetta, real Linux x64. Stock default, S1 opt-in (safe-int range proofs and exact fuel); no Windows/IA32 native guarantee.

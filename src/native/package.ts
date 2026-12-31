@@ -11,7 +11,7 @@ export type NativeTarget = 'darwin-arm64' | 'darwin-x64' | 'linux-x64';
 export type NativePackageOptions = NativeBuildOptions & Readonly<{target?:NativeTarget}>;
 const supportedTargets = ['darwin-arm64','darwin-x64','linux-x64'] as const;
 type TargetSpec = Readonly<{platform:'darwin'|'linux';arch:'arm64'|'x64';compiler:string;flags:readonly string[];format:'mach-o'|'elf'}>;
-const common = ['-std=c17','-D_POSIX_C_SOURCE=200809L','-O3'] as const;
+const common = ['-std=c17','-D_POSIX_C_SOURCE=200809L','-O3','-ffp-contract=off'] as const;
 const tail = ['-Werror=implicit-function-declaration','program.c','-o','program'] as const;
 const targets:Readonly<Record<NativeTarget,TargetSpec>> = {
   'darwin-arm64': {platform:'darwin',arch:'arm64',compiler:'/usr/bin/clang',flags:[...common,'-arch','arm64',...tail],format:'mach-o'},
@@ -106,6 +106,7 @@ export function buildNative(program:IRProgram,entryName:string,destination:strin
   mkdirSync(dest);
   try{
     writeFileSync(join(dest,'program.c'),source,{encoding:'utf8',flag:'wx'});
+    copyFileSync(resolve(support,'../../LICENSE'),join(dest,'MELLOKU-LICENSE.txt'));
     for(const file of ['runtime.h','runner.h']){
       copyFileSync(join(support,file),join(dest,file));
     }

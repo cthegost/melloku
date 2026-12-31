@@ -5,7 +5,7 @@ exports.wasmBuildOptionsFromEnv = wasmBuildOptionsFromEnv;
 exports.buildWasm = buildWasm;
 const compiler_1 = require("../compiler");
 const limits_1 = require("../runtime/limits");
-const imports = ['add', 'sub', 'mul', 'div', 'rem', 'neg', 'print', 'print_bool', 'print_string', 'concat', 'string_eq', 'read_line', 'enter', 'exit', 'parse_int', 'to_string_int', 'to_string_bool', 'is_int', 'string_length', 'string_slice', 'int_array_new', 'int_array_length', 'int_array_get', 'int_array_set', 'step_v1'];
+const originalImports = ['add', 'sub', 'mul', 'div', 'rem', 'neg', 'print', 'print_bool', 'print_string', 'concat', 'string_eq', 'read_line', 'enter', 'exit', 'parse_int', 'to_string_int', 'to_string_bool', 'is_int', 'string_length', 'string_slice', 'int_array_new', 'int_array_length', 'int_array_get', 'int_array_set', 'step_v1'];
 function u32(n) { const out = []; do {
     let b = n % 128;
     n = Math.floor(n / 128);
@@ -45,6 +45,10 @@ function buildWasm(program, options = {}) {
         throw new Error('WASM backend requires checked IR with main');
     if (main.params.length || main.result !== 'int')
         throw new compiler_1.VibeError(main.loc, 'WASM backend requires main(): int');
+    // Preserve the original import layout for programs that do not need new float imports.
+    const usesFloat = program.functions.some(fn => [...fn.params, ...fn.locals, fn.result].includes('f64') ||
+        fn.code.some(i => i.op === 'const' && i.type === 'f64' || (i.op === 'binary' || i.op === 'unary') && i.operandType === 'f64' || i.op === 'call' && (i.resultType === 'f64' || i.argumentTypes.includes('f64'))));
+    const imports = usesFloat ? [...originalImports, 'f64_rem', 'f64_to_int', 'f64_from_int', 'f64_sqrt', 'f64_is_finite'] : originalImports;
     const locations = [];
     const strings = [];
     const functionIndices = new Map(program.functions.map((fn, i) => [fn.name, imports.length + i]));
@@ -64,7 +68,7 @@ function buildWasm(program, options = {}) {
                 unsupported(ins);
             if (ins.op === 'binary' && (!['+', '-', '*', '/', '%', '==', '!=', '<', '<=', '>', '>='].includes(ins.operator) || (ins.operandType === 'string' && !['+', '==', '!='].includes(ins.operator))))
                 unsupported(ins);
-            if (ins.op === 'call' && ins.name !== 'print' && ins.name !== 'read_line' && ins.name !== 'is_int' && ins.name !== 'parse_int' && ins.name !== 'to_string' && ins.name !== 'string_length' && ins.name !== 'string_slice' && ins.name !== 'int_array_new' && ins.name !== 'int_array_length' && ins.name !== 'int_array_get' && ins.name !== 'int_array_set' && !functionIndices.has(ins.name))
+            if (ins.op === 'call' && ins.name !== 'print' && ins.name !== 'read_line' && ins.name !== 'is_int' && ins.name !== 'parse_int' && ins.name !== 'to_string' && ins.name !== 'string_length' && ins.name !== 'string_slice' && ins.name !== 'int_array_new' && ins.name !== 'int_array_length' && ins.name !== 'int_array_get' && ins.name !== 'int_array_set' && !['to_f64', 'to_int', 'sqrt', 'is_finite'].includes(ins.name) && !functionIndices.has(ins.name))
                 unsupported(ins);
         }
         const heights = new Map();
@@ -147,8 +151,12 @@ function buildWasm(program, options = {}) {
                     break;
                 case 'unary':
                     code.push(...get(top(-1)));
-                    if (ins.operator === '-')
-                        code.push(...position(ins.loc), 0x10, ...u32(5));
+                    if (ins.operator === '-') {
+                        if (ins.operandType === 'f64')
+                            code.push(0x9a);
+                        else
+                            code.push(...position(ins.loc), 0x10, ...u32(5));
+                    }
                     else
                         code.push(0x44, ...f64(0), 0x61, 0xb8);
                     code.push(...set(top(-1)));
@@ -160,6 +168,12 @@ function buildWasm(program, options = {}) {
                         code.push(...position(ins.loc), 0x10, ...u32(ins.operator === '+' ? 9 : 10));
                         if (ins.operator === '!=')
                             code.push(0x44, ...f64(0), 0x61, 0xb8);
+                    }
+                    else if (ins.operandType === 'f64' && arithmetic >= 0) {
+                        if (arithmetic === 4)
+                            code.push(...position(ins.loc), 0x10, ...u32(imports.indexOf('f64_rem')));
+                        else
+                            code.push([0xa0, 0xa1, 0xa2, 0xa3][arithmetic]);
                     }
                     else if (inlineArithmetic && ins.operandType === 'int' && arithmetic >= 0 && arithmetic <= 2) {
                         // Checked IR and the host ABI guarantee integer operands in the safe range.
@@ -198,6 +212,10 @@ function buildWasm(program, options = {}) {
                         code.push(...position(ins.loc), 0x10, ...u32(11));
                     else if (ins.name === 'is_int' || ins.name === 'parse_int' || ins.name === 'to_string')
                         code.push(...get(base), ...position(ins.loc), 0x10, ...u32(ins.name === 'is_int' ? 17 : ins.name === 'parse_int' ? 14 : ins.argumentTypes[0] === 'bool' ? 16 : 15));
+                    else if (['to_f64', 'to_int', 'sqrt', 'is_finite'].includes(ins.name)) {
+                        const builtin = { to_f64: 'f64_from_int', to_int: 'f64_to_int', sqrt: 'f64_sqrt', is_finite: 'f64_is_finite' };
+                        code.push(...get(base), ...position(ins.loc), 0x10, ...u32(imports.indexOf(builtin[ins.name])));
+                    }
                     else {
                         code.push(...position(ins.loc), 0x10, ...u32(12));
                         for (let n = 0; n < count; n++)
@@ -233,7 +251,7 @@ function buildWasm(program, options = {}) {
     const signatureTypes = [type([F64, F64, I32], [F64]), type([F64, I32], [F64]), type([I32], [F64]), type([I32], []), type([], []), type([F64, F64, F64, I32], [F64])];
     const functionTypes = program.functions.map(fn => { const idx = signatureTypes.length; signatureTypes.push(type(fn.params.map(() => F64), [F64])); return idx; });
     const types = section(1, vec(signatureTypes));
-    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3];
+    const importTypes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 2, 3, 4, 1, 1, 1, 1, 1, 5, 1, 1, 0, 5, 3, ...(usesFloat ? [0, 1, 1, 1, 1] : [])];
     const imported = section(2, vec(imports.map((n, i) => [...name('vibe'), ...name(n), 0x00, ...u32(importTypes[i])])));
     const funcs = section(3, vec(functionTypes.map(idx => u32(idx))));
     const exports = section(7, vec([[...name('main'), 0x00, ...u32(functionIndices.get('main'))], ...program.functions.map(fn => [...name(`vibe_${fn.name}`), 0x00, ...u32(functionIndices.get(fn.name))])]));

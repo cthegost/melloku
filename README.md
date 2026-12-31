@@ -1,8 +1,10 @@
-# Melloku 0.2.0 — pre-release
+# Melloku — development candidate (unreleased)
 
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
 
-This is the first open-source GitHub pre-release. Not a stable release, general-purpose sandbox, or a published npm package. [Release downloads](https://github.com/cthegost/melloku/releases/tag/v0.2.0) [Russian quick start](README.ru.md) · [Language reference](docs/LANGUAGE.md) · [Detailed specification (Russian)](SPEC.md)
+**Dev.1 type increment:** added distinct IEEE binary64 f64, explicit int conversions and typed numeric WASM host calls. Dev.2 additionally supports internal native f64 arithmetic with typed stack slots; public native ABI remains int and float formatting is rejected. Try `node dist/src/cli.js wasm examples/roi-overlap.mku`.
+
+This is a source-available development candidate based on the published MIT-licensed v0.2.0. Not a stable release, general-purpose sandbox, or a published npm package. [Release downloads](https://github.com/cthegost/melloku/releases/tag/v0.2.0) [Russian quick start](README.ru.md) · [Language reference](docs/LANGUAGE.md) · [Detailed specification (Russian)](SPEC.md)
 
 ## Quick start (no dependency installation required)
 
@@ -19,6 +21,8 @@ npm run melloku -- check examples/checked-squares.mku
 ~~~
 
 Or invoke the included CLI directly: node dist/src/cli.js run examples/hello.mku.
+
+Agent/editor checks: `npm run --silent melloku -- check --json examples/hello.mku` returns one versioned result without running the program. See [the JSON contract](docs/CHECK-JSON.md).
 
 A program starts at fn main():int. Source files are UTF-8. Use **.mku** for newly written programs; previous .vibe sources and exact import paths still work.
 
@@ -46,13 +50,13 @@ node demo-wasm/run.cjs
 
 ## What's included
 
-- Static type checking for integers, booleans, strings and fixed-length integer arrays.
+- Static type checking for integers, binary64 floats, booleans, strings and fixed-length integer arrays.
 - Functions, recursion, local variables, if/else, while, exact-path imports, input/output and Unicode scalar string functions.
 - Arithmetic checks in the exactly representable signed range ±(2^53−1); errors for overflow and division by zero.
 - AST interpreter (default), typed IR (experimental API), WebAssembly with a checked JavaScript host, and optional C17 AOT packages for a restricted computation subset.
 - Execution budgets: source step fuel, logical allocations, output bytes, call depth, deadline and cancellation; these are language/runtime controls, **not an OS sandbox**.
 
-The language does not yet have floating-point values, user-defined structures, general collections, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
+The language does not yet have user-defined structures, general collections, exceptions, arbitrary FFI, full native strings/input, or a full standard library. The desktop/game examples are not part of the compiler's platform support.
 
 ## Experimental native AOT
 
@@ -105,12 +109,12 @@ npm run smoke
 npm run smoke -- --native
 ~~~
 
-The lean RC retains the 168 original regression-test definitions. Two original 3D asset checks are explicitly skipped when the omitted third-party asset pack is absent; the Mac-only cross-target test is additionally skipped on Linux. No fake assets or fake passes. The previously verified private full project had 168/168 Mac tests and 167/168 Linux tests (one Mac-only skip). See [release notes](RELEASE_NOTES.md) for exact verification results and scope. Independent Linux TypeScript source rebuild is not yet verified (registry DNS unavailable in the isolated QA environment); the supplied compiled runtime passed Linux testing. Mac source build was verified.
+The published v0.2.0 RC contained 168 regression-test definitions. This development candidate adds CLI contract checks. Two original 3D asset checks are explicitly skipped when the omitted third-party asset pack is absent; the Mac-only cross-target test is additionally skipped on Linux. No fake assets or fake passes. The previously verified private full project had 168/168 Mac tests and 167/168 Linux tests (one Mac-only skip). See [release notes](RELEASE_NOTES.md) for exact verification results and scope. The previous release had a verified macOS source build. The preceding dev.0 candidate was freshly built from its locked dependencies on Linux x64 and passed 169 of 172 tests, with 3 platform/asset skips and no failures. AST/WASM and native stock/S1 smoke passed. macOS and Windows were not rerun for this candidate.
 
 An original asset-free Crystal Runner browser example can be built with npm run build:game after dev dependency installation. The tower defense rules/test modules are included as computation fixtures only: external models, full tower renderer, old app bundles, audio files, and website are excluded. There is no complete tower-defense app distribution.
 
 ## License and release status
 
-Melloku's release candidate has the **[MIT License](LICENSE)**, copyright (c) 2026 cthegost. Retain the copyright and license notice when redistributing copies or substantial portions of the software. Third-party components remain subject to their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+This unreleased candidate uses the **[MIT + No Claude License, version 1.0](LICENSE)** for Melloku-owned code and documentation, copyright (c) 2026 cthegost. It is source-available, not OSI Open Source. The public v0.2.0 remains available under its original [MIT license](https://github.com/cthegost/melloku/blob/v0.2.0/LICENSE). Section 2 identifies the excluded parties and the independent-user exception; this is not a blanket prohibition on an independent developer choosing a particular editor or assistant. Third-party components remain subject to their own terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-GitHub source and release downloads only: [cthegost/melloku](https://github.com/cthegost/melloku), version v0.2.0. The manifest retains `private: true` to prevent accidental npm publishing. See [RELEASE-STATUS.md](RELEASE-STATUS.md), [security](SECURITY.md), and [contributing](CONTRIBUTING.md). No published npm package, registered trademark or distributed native binary is implied by this release.
+Previous release (not this candidate): [cthegost/melloku](https://github.com/cthegost/melloku), version v0.2.0. The manifest retains `private: true` to prevent accidental npm publishing. See [RELEASE-STATUS.md](RELEASE-STATUS.md), [security](SECURITY.md), and [contributing](CONTRIBUTING.md). No published npm package, registered trademark or distributed native binary is implied by this release.

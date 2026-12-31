@@ -3,6 +3,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.run = run;
 const limits_1 = require("./limits");
 const compiler_1 = require("../compiler");
+const check_1 = require("../compiler/check");
+const signatures_1 = require("../stdlib/signatures");
 class Scope {
     parent;
     values = new Map();
@@ -22,6 +24,7 @@ class Scope {
         throw new compiler_1.VibeError(loc, `Unknown variable '${name}'`); }
 }
 function run(program, natives, options) {
+    const types = (0, check_1.knownExpressionTypes)(program) ?? (0, check_1.check)(program, signatures_1.standardSignatures, program.functions[0]?.loc ?? { file: '<input>', line: 1, column: 1 });
     const budget = new limits_1.ExecutionBudget(options);
     const funcs = new Map();
     for (const fn of program.functions) {
@@ -66,7 +69,7 @@ function run(program, natives, options) {
             case 'call': return call(e.name, e.args.map(a => evalExpr(a, s)), e.loc);
             case 'unary': {
                 const v = evalExpr(e.value, s);
-                return e.op === '!' ? !bool(v, e.loc) : checked(-num(v, e.loc), e.loc);
+                return e.op === '!' ? !bool(v, e.loc) : types.get(e.value) === 'f64' ? -num(v, e.loc) : checked(-num(v, e.loc), e.loc);
             }
             case 'binary': {
                 const a = evalExpr(e.left, s);
@@ -83,15 +86,20 @@ function run(program, natives, options) {
                 if (e.op === '+' && typeof a === 'string' && typeof b === 'string')
                     return budget.concat(a, b, e.loc);
                 const x = num(a, e.loc), y = num(b, e.loc);
+                const float = types.get(e.left) === 'f64';
                 switch (e.op) {
-                    case '+': return checked(x + y, e.loc);
-                    case '-': return checked(x - y, e.loc);
-                    case '*': return checked(x * y, e.loc);
+                    case '+': return float ? x + y : checked(x + y, e.loc);
+                    case '-': return float ? x - y : checked(x - y, e.loc);
+                    case '*': return float ? x * y : checked(x * y, e.loc);
                     case '/':
+                        if (float)
+                            return x / y;
                         if (y === 0)
                             throw new compiler_1.VibeError(e.loc, 'Division by zero');
                         return checked(Math.trunc(x / y), e.loc);
                     case '%':
+                        if (float)
+                            return x % y;
                         if (y === 0)
                             throw new compiler_1.VibeError(e.loc, 'Division by zero');
                         return checked(x % y, e.loc);

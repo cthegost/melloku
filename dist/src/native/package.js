@@ -13,7 +13,7 @@ const node_child_process_1 = require("node:child_process");
 const limits_1 = require("../runtime/limits");
 const index_1 = require("./index");
 const supportedTargets = ['darwin-arm64', 'darwin-x64', 'linux-x64'];
-const common = ['-std=c17', '-D_POSIX_C_SOURCE=200809L', '-O3'];
+const common = ['-std=c17', '-D_POSIX_C_SOURCE=200809L', '-O3', '-ffp-contract=off'];
 const tail = ['-Werror=implicit-function-declaration', 'program.c', '-o', 'program'];
 const targets = {
     'darwin-arm64': { platform: 'darwin', arch: 'arm64', compiler: '/usr/bin/clang', flags: [...common, '-arch', 'arm64', ...tail], format: 'mach-o' },
@@ -117,6 +117,7 @@ function buildNative(program, entryName, destination, options = {}) {
     (0, node_fs_1.mkdirSync)(dest);
     try {
         (0, node_fs_1.writeFileSync)((0, node_path_1.join)(dest, 'program.c'), source, { encoding: 'utf8', flag: 'wx' });
+        (0, node_fs_1.copyFileSync)((0, node_path_1.resolve)(support, '../../LICENSE'), (0, node_path_1.join)(dest, 'MELLOKU-LICENSE.txt'));
         for (const file of ['runtime.h', 'runner.h']) {
             (0, node_fs_1.copyFileSync)((0, node_path_1.join)(support, file), (0, node_path_1.join)(dest, file));
         }

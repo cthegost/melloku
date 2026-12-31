@@ -24,8 +24,16 @@ function standardLibrary(write, readLine) {
                 throw new compiler_1.VibeError(loc, 'is_int expects one string'); return (0, conversion_1.isInteger)(args[0]); }],
         ['parse_int', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'string')
                 throw new compiler_1.VibeError(loc, 'parse_int expects one string'); return (0, conversion_1.parseInteger)(args[0], loc); }],
+        ['to_f64', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'number' || !Number.isSafeInteger(args[0]))
+                throw new compiler_1.VibeError(loc, 'to_f64 expects one int'); return args[0] === 0 ? 0 : args[0]; }],
+        ['to_int', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'number')
+                throw new compiler_1.VibeError(loc, 'to_int expects one f64'); return (0, conversion_1.floatToInteger)(args[0], loc); }],
+        ['sqrt', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'number')
+                throw new compiler_1.VibeError(loc, 'sqrt expects one f64'); return Math.sqrt(args[0]); }],
+        ['is_finite', (args, loc) => { if (args.length !== 1 || typeof args[0] !== 'number')
+                throw new compiler_1.VibeError(loc, 'is_finite expects one f64'); return Number.isFinite(args[0]); }],
         ['to_string', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1 || (typeof args[0] !== 'number' && typeof args[0] !== 'boolean'))
-                throw new compiler_1.VibeError(loc, 'to_string expects one int or bool'); const value = String(args[0]); budget.string(value.length, loc); return value; }],
+                throw new compiler_1.VibeError(loc, 'to_string expects one int, f64 or bool'); const value = String(args[0]); budget.string(value.length, loc); return value; }],
         ['print', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 1)
                 throw new compiler_1.VibeError(loc, `Function 'print' expects 1 argument, got ${args.length}`); const value = args[0]; budget.writeLine(String(value), write, loc); return value; }],
         ['read_line', (args, loc, budget = new limits_1.ExecutionBudget()) => { if (args.length !== 0)

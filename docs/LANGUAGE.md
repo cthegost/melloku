@@ -18,6 +18,7 @@ fn main():int {
 | Type | Semantics |
 |---|---|
 | int | Signed exact integer, ±9007199254740991; overflow and division/remainder by zero are errors, division truncates toward zero |
+| f64 | IEEE binary64, NaN and infinities; explicit conversion to/from int; AST/IR/WASM |
 | bool | true/false; conditions require bool, logical && and \|\| short circuit |
 | string | Immutable UTF-8 source values; concatenate with +, compare equality, Unicode scalar length/slice (not grapheme count, no normalization) |
 | int_array | Fixed length mutable int array; zero-based, max 1,000,000 elements and bounds checks; shared references on assignment/passing |
@@ -29,7 +30,7 @@ program   = { import }, { function }, EOF ;
 import    = "import", string_literal, ";" ;
 function  = "fn", identifier, "(", [ parameter, { ",", parameter } ], ")", ":", type, block ;
 parameter = identifier, ":", type ;
-type      = "int" | "bool" | "string" | "int_array" ;
+type      = "int" | "f64" | "bool" | "string" | "int_array" ;
 block     = "{", { statement }, "}" ;
 statement = "let", identifier, "=", expression, ";"
           | identifier, "=", expression, ";"
@@ -45,7 +46,7 @@ comparison = term, { ("<" | "<=" | ">" | ">="), term } ;
 term = factor, { ("+" | "-"), factor } ;
 factor = unary, { ("*" | "/" | "%"), unary } ;
 unary = ("!" | "-"), unary | primary ;
-primary = integer | string_literal | "true" | "false"
+primary = integer | float_literal | string_literal | "true" | "false"
         | identifier, [ "(", [ expression, { ",", expression } ], ")" ]
         | "(", expression, ")" ;
 ~~~
@@ -53,13 +54,24 @@ primary = integer | string_literal | "true" | "false"
 Identifiers use ASCII letters, digits and underscore (not starting with a digit). Evaluation order is left-to-right. import "other.mku"; resolves the exact relative file; .vibe is equally readable, no automatic extension fallback. Duplicate function names are errors.
 
 ## Built-ins
-- print(value): int/bool/string, returns same type; writes a newline.
+- print(value): int/f64/bool/string, returns same type; writes a newline.
 - read_line():string, parse_int(text:string):int, is_int(text:string):bool.
-- to_string_int(value:int):string, to_string_bool(value:bool):string.
+- to_string(value):string (int/f64/bool overloads), to_f64(int):f64, to_int(f64):int, sqrt(f64):f64, is_finite(f64):bool.
 - string_length(text:string):int, string_slice(text:string,start:int,end:int):string, half-open Unicode scalar indices.
 - int_array_new(n:int):int_array, int_array_length(array:int_array):int, int_array_get(array:int_array,index:int):int, int_array_set(array:int_array,index:int,value:int):int.
 
 Diagnostics contain file, line, column. Resource controls apply per execution or exported call; see P0/P1 in SPEC.md. They do not replace process isolation.
 
 ## Execution backends
-AST is the canonical CLI default. IR is a typed internal API. WASM packages require the compatible bundled host and preserve the metered ABI v1 (old vibe symbol names are intentional). Native AOT is opt-in for selected functions exported as integer arguments/result, using int/bool/int_array and integer/bool output; not arbitrary IR, arbitrary C, or the full language. Native stock default, S1 optional. Explicit supported 64-bit platform targets in README.
+AST is the canonical CLI default. IR is a typed internal API. WASM packages require the compatible bundled host and preserve the metered ABI v1 (old vibe symbol names are intentional). Native AOT is opt-in for selected functions exported as integer arguments/result, using int/bool/int_array and internal f64 with integer/bool output; not arbitrary IR, arbitrary C, or the full language. Native stock default, S1 optional. Explicit supported 64-bit platform targets in README.
+
+## Experimental f64 candidate (dev.1)
+
+A separate IEEE-754 binary64 type, not a change to checked `int`. Decimal
+`1.0` and scientific `1e-3` literals, typed parameters/returns, same-type
+arithmetic and comparison, `to_f64(int)`, `to_int(f64)` (checked truncate),
+`sqrt(f64)`, `is_finite(f64)`. NaN/Inf and signed zero obey the documented
+float rules; no implicit mixing with int. The AST, IR and WASM backends
+support these features. The WASM host also supports `callNumeric(name,args)`
+for numeric signatures, with original execution limits. Native dev.2 supports internal f64 computation; a public native f64 argument/result or float output formatting is rejected with a source-located diagnostic. See [SPEC.md](../SPEC.md)
+for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku).

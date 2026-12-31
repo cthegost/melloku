@@ -10,7 +10,11 @@ export const standardSignatures: ReadonlyMap<string, readonly Signature[]> = new
   ['string_slice', [{params:['string','int','int'],result:'string'}]],
   ['is_int', [{params:['string'],result:'bool'}]],
   ['parse_int', [{params:['string'],result:'int'}]],
-  ['to_string', [{params:['int'],result:'string'}, {params:['bool'],result:'string'}]],
+  ['to_string', [{params:['int'],result:'string'}, {params:['bool'],result:'string'}, {params:['f64'],result:'string'}]],
+  ['to_f64', [{params:['int'],result:'f64'}]],
+  ['to_int', [{params:['f64'],result:'int'}]],
+  ['sqrt', [{params:['f64'],result:'f64'}]],
+  ['is_finite', [{params:['f64'],result:'bool'}]],
   ['read_line', [{params:[],result:'string'}]],
-  ['print', [{params:['int'],result:'int'}, {params:['bool'],result:'bool'}, {params:['string'],result:'string'}]],
+  ['print', [{params:['int'],result:'int'}, {params:['bool'],result:'bool'}, {params:['string'],result:'string'}, {params:['f64'],result:'f64'}]],
 ]);

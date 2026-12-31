@@ -4,14 +4,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const node_fs_1 = require("node:fs");
 const compiler_1 = require("./compiler");
 const node_path_1 = require("node:path");
-const runtime_1 = require("./runtime");
-const limits_1 = require("./runtime/limits");
-const stdlib_1 = require("./stdlib");
-const input_1 = require("./input");
-const ir_1 = require("./ir");
-const wasm_1 = require("./wasm");
-const package_1 = require("./wasm/package");
-const package_2 = require("./native/package");
 const MAX_NATIVE_FILE_BYTES = 1024 * 1024;
 const MAX_NATIVE_SOURCE_BYTES = 4 * MAX_NATIVE_FILE_BYTES;
 function readNativeText(path, limit) {
@@ -43,13 +35,20 @@ Usage: melloku <command> <file>
 Commands:
   run <file>    Check and run a Melloku program
   check <file>  Check a Melloku program without running it
+  check --json <file>  Write a versioned JSON check result to stdout (no execution)
   wasm <file>   Check and run a program using WebAssembly
   build-wasm <file> <directory>  Create a runnable WASM package
   build-native <file> <export> <directory>  Experimental macOS arm64/x64 or Linux x64 AOT
   help          Show this help
 
 Shortcut: melloku <file> runs the program. New files: .mku; legacy .vibe remains supported.\nLocal commands: npm run melloku -- ... or npm run vibe -- ...\nWASM build option: MELLOKU_WASM_ARITHMETIC=inline|host (default inline).\nNative build options: MELLOKU_NATIVE_OPTIMIZATION=stock|s1 (default stock), MELLOKU_NATIVE_TARGET=darwin-arm64|darwin-x64|linux-x64 (default current host; no cross-OS builds).\nLegacy VIBE_* environment names remain accepted; conflicting aliases are rejected.`;
-const args = process.argv.slice(2);
+function reportCheck(diagnostic) {
+    const diagnostics = diagnostic ? [diagnostic] : [];
+    console.log(JSON.stringify({ schemaVersion: 1, ok: diagnostics.length === 0, diagnostics }));
+}
+const rawArgs = process.argv.slice(2);
+const jsonCheck = rawArgs[0] === 'check' && rawArgs.includes('--json');
+const args = jsonCheck ? rawArgs.filter(arg => arg !== '--json') : rawArgs;
 if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] === '-h')) {
     console.log(usage);
 }
@@ -58,8 +57,11 @@ else {
     const file = args.length === 1 ? args[0] : args[1];
     const building = command === 'build-wasm';
     const nativeBuilding = command === 'build-native';
-    if ((command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
-        console.error(usage);
+    if ((jsonCheck && (rawArgs.length !== 3 || args.length !== 2)) || (command !== 'run' && command !== 'check' && command !== 'wasm' && !building && !nativeBuilding) || !file || (nativeBuilding ? args.length !== 4 || !args[2] || args[2].startsWith('-') || !args[3] || args[3].startsWith('-') : building ? args.length !== 3 || !args[2] || args[2].startsWith('-') : args.length !== 1 && args.length !== 2) || file.startsWith('-') || (args.length === 1 && (file === 'run' || file === 'check' || file === 'wasm' || file === 'build-wasm' || file === 'build-native'))) {
+        if (jsonCheck)
+            reportCheck({ code: 'MK_USAGE', severity: 'error', message: 'Usage: melloku check --json <file>', location: null });
+        else
+            console.error(usage);
         process.exitCode = 2;
     }
     else {
@@ -83,23 +85,25 @@ else {
                 return text;
             }, (from, path) => (0, node_path_1.resolve)((0, node_path_1.dirname)(from), path));
             source = sources.get(entry);
-            if (command === 'run')
-                (0, runtime_1.run)(program, (0, stdlib_1.standardLibrary)(text => process.stdout.write(text), () => (0, input_1.readLineFromFd)(0)), (0, limits_1.executionOptionsFromEnv)(process.env));
-            else if (building) {
-                (0, package_1.packageWasm)((0, wasm_1.buildWasm)((0, ir_1.lower)(program), (0, wasm_1.wasmBuildOptionsFromEnv)(process.env)), args[2]);
-                console.log(`Built: ${args[2]}`);
+            if (command !== 'check') {
+                const { execute } = require('./cli-execute');
+                execute(command, program, args);
             }
-            else if (nativeBuilding) {
-                (0, package_2.buildNative)((0, ir_1.lower)(program), args[2], args[3], (0, package_2.nativePackageOptionsFromEnv)(process.env));
-                console.log(`Built native: ${args[3]}`);
-            }
-            else if (command === 'wasm')
-                (0, wasm_1.runWasm)((0, wasm_1.buildWasm)((0, ir_1.lower)(program), (0, wasm_1.wasmBuildOptionsFromEnv)(process.env)), text => process.stdout.write(text), () => (0, input_1.readLineFromFd)(0), (0, limits_1.executionOptionsFromEnv)(process.env));
+            else if (jsonCheck)
+                reportCheck();
             else
                 console.log(`OK: ${file}`);
         }
         catch (error) {
-            if (error instanceof compiler_1.VibeError) {
+            if (jsonCheck) {
+                if (error instanceof compiler_1.VibeError)
+                    reportCheck({ code: error.code, severity: 'error', message: error.detail, location: error.location });
+                else {
+                    const io = error instanceof Error && 'syscall' in error && 'code' in error;
+                    reportCheck({ code: io ? 'MK_INPUT' : 'MK_INTERNAL', severity: 'error', message: error instanceof Error ? error.message : String(error), location: null });
+                }
+            }
+            else if (error instanceof compiler_1.VibeError) {
                 console.error(error.message);
                 let errorSource = source;
                 if (error.location.file !== (0, node_path_1.resolve)(file) || errorSource === undefined) {

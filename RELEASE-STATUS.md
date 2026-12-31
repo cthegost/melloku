@@ -1,8 +1,12 @@
-# Melloku 0.2.0: public GitHub pre-release
+# Unreleased candidate
+
+Local candidate metadata: 0.2.1-dev.2. No tag, upload or npm publication. Project-owned candidate code: [MIT + No Claude 1.0](LICENSE). Existing third-party terms are unchanged.
+
+## Previous release: Melloku 0.2.0
 
 - Repository: [cthegost/melloku](https://github.com/cthegost/melloku).
 - Release: [v0.2.0](https://github.com/cthegost/melloku/releases/tag/v0.2.0), experimental; not a stable release.
-- Project code: [MIT License](LICENSE), copyright (c) 2026 cthegost.
+- Project code: [original MIT License](https://github.com/cthegost/melloku/blob/v0.2.0/LICENSE), copyright (c) 2026 cthegost.
 - Contents: reviewed compiler/runtime sources, precompiled JavaScript, documentation, tests, original examples and reproducible benchmark data. No native binary packages, third-party 3D models, audio, generated application bundles, installed dependencies or prior project history.
 - The package remains `private: true`. The release's .tgz can be installed from a local file; there is no npm registry publication. Do not remove the private guard or automate publication without a distinct release decision.
 

@@ -9,4 +9,4 @@ To develop or review this pre-release, use an existing supported Node/npm, check
 - Do not add dependency or syntax changes unnecessarily. Do not commit credentials, private paths, user content, unlicensed assets, compiled app bundles or node_modules.
 - Two asset-only test definitions are explicitly skipped when the third-party pack is omitted; do not turn skips into claimed passes or hide meaningful failures.
 
-Melloku project code is licensed under MIT (see LICENSE). Use GitHub issues and proposed patches for non-security topics. The npm package remains marked private.
+The project-owned code in this candidate uses MIT + No Claude 1.0 (see LICENSE). Preserve applicable third-party notices; include only contributions you may license under these terms. Use GitHub issues and proposed patches for non-security topics. The npm package remains marked private.

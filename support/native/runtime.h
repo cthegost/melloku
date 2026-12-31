@@ -127,6 +127,24 @@ static inline void v_check(VCtx *c, VLoc loc) {
     }
 }
 
+/* Strict f64 operations and checked explicit conversion. Native public
+ * argument/result ABI remains vi; floating slots are internal only. */
+static inline double v_f64_from_int(VCtx *c, vi a,VLoc loc) {
+    v_check(c,loc); double value=(double)a; v_check(c,loc); return value;
+}
+static inline vi v_f64_to_int(VCtx *c,double a,VLoc loc) {
+    v_check(c,loc); double value=trunc(a);
+    if(!isfinite(value) || value<(double)V_INT_MIN || value>(double)V_INT_MAX)
+        v_fail(c,loc,"f64 to int out of range");
+    v_check(c,loc); return (vi)value;
+}
+static inline double v_f64_sqrt(VCtx *c,double a,VLoc loc) {
+    v_check(c,loc); double value=sqrt(a); v_check(c,loc); return value;
+}
+static inline vi v_f64_is_finite(VCtx *c,double a,VLoc loc) {
+    v_check(c,loc); vi value=isfinite(a)?1:0; v_check(c,loc); return value;
+}
+
 static inline void v_step(VCtx *c, VLoc loc) {
     if (!c->options_valid || c->cancel_flag || c->has_deadline) v_check(c, loc);
     if (c->steps == 0) v_fail(c, loc, "Execution step limit exceeded");

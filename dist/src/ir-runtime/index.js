@@ -22,7 +22,7 @@ function runIR(program, natives, options) {
         throw new compiler_1.VibeError(loc, 'Expected boolean'); return v; }
     function checked(v, loc) { if (!Number.isSafeInteger(v))
         throw new compiler_1.VibeError(loc, 'Integer overflow'); return Object.is(v, -0) ? 0 : v; }
-    function binary(op, a, b, loc) {
+    function binary(op, a, b, loc, float) {
         if (op === '==' || op === '!=') {
             if (typeof a !== typeof b)
                 throw new compiler_1.VibeError(loc, 'Equality operands must have the same type');
@@ -32,14 +32,18 @@ function runIR(program, natives, options) {
             return budget.concat(a, b, loc);
         const x = integer(a, loc), y = integer(b, loc);
         switch (op) {
-            case '+': return checked(x + y, loc);
-            case '-': return checked(x - y, loc);
-            case '*': return checked(x * y, loc);
+            case '+': return float ? x + y : checked(x + y, loc);
+            case '-': return float ? x - y : checked(x - y, loc);
+            case '*': return float ? x * y : checked(x * y, loc);
             case '/':
+                if (float)
+                    return x / y;
                 if (y === 0)
                     throw new compiler_1.VibeError(loc, 'Division by zero');
                 return checked(Math.trunc(x / y), loc);
             case '%':
+                if (float)
+                    return x % y;
                 if (y === 0)
                     throw new compiler_1.VibeError(loc, 'Division by zero');
                 return checked(x % y, loc);
@@ -107,12 +111,12 @@ function runIR(program, natives, options) {
                     break;
                 case 'unary': {
                     const v = pop();
-                    stack.push(ins.operator === '!' ? !boolean(v, ins.loc) : checked(-integer(v, ins.loc), ins.loc));
+                    stack.push(ins.operator === '!' ? !boolean(v, ins.loc) : ins.operandType === 'f64' ? -integer(v, ins.loc) : checked(-integer(v, ins.loc), ins.loc));
                     break;
                 }
                 case 'binary': {
                     const b = pop(), a = pop();
-                    stack.push(binary(ins.operator, a, b, ins.loc));
+                    stack.push(binary(ins.operator, a, b, ins.loc, ins.operandType === 'f64'));
                     break;
                 }
                 case 'call': {

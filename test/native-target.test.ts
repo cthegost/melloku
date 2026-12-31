@@ -77,7 +77,7 @@ test('Native default and explicit host packages use actual verified architecture
     assert.equal(meta.binary.format,process.platform==='darwin'?'mach-o':'elf');
     assert.equal(meta.binary.bytes,binary.length);assert.equal(meta.binary.sha256,sha(binary));
     for(const n of ['program.c','runtime.h','runner.h'])assert.equal(meta.inputs[n],sha(readFileSync(join(dest,n))));
-    assert.deepEqual(readdirSync(dest).sort(),['program','program.c','runner.h','runtime.h','target.json']);
+    assert.deepEqual(readdirSync(dest).sort(),['MELLOKU-LICENSE.txt','program','program.c','runner.h','runtime.h','target.json']);
     if(target==='linux-x64')assert.equal(meta.compiler.argv.at(-1),'-lm');
     else assert.ok(meta.compiler.argv.includes(target==='darwin-arm64'?'arm64':'x86_64'));
     const r=exec(join(dest,'program'),['run','20'],dest);assert.equal(r.status,0);assert.equal(r.stdout,'RESULT 41\n');

@@ -79,3 +79,52 @@ test('temperature program retries invalid input in AST, WASM and packaged WASM',
     }
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('machine check emits one JSON value, never runs code, and accepts either flag position',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'melloku-json-')); const entry=join(dir,'a file.mku');
+  try {
+    writeFileSync(entry,'fn main(): int { print(99); return 1/0; }');
+    for(const args of [['--json',entry],[entry,'--json']]){
+      const r=invoke('check',...args); assert.equal(r.status,0); assert.equal(r.stderr,'');
+      assert.deepEqual(JSON.parse(r.stdout),{schemaVersion:1,ok:true,diagnostics:[]});
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+test('machine check identifies imported file, reports original position, handles edits and preserves text mode',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'melloku-json-')); const entry=join(dir,'a.mku'), dep=join(dir,'lib.vibe');
+  try {
+    writeFileSync(entry,'import "lib.vibe"; fn main(): int {return helper();}');
+    writeFileSync(dep,'fn helper(): int {\r\n  return missing;\r\n}');
+    const read=()=>{const r=invoke('check','--json',entry); assert.equal(r.status,1); assert.equal(r.stderr,'');
+      const report=JSON.parse(r.stdout); assert.equal(report.schemaVersion,1); assert.equal(report.ok,false);
+      assert.equal(report.diagnostics.length,1); return report.diagnostics[0];};
+    assert.deepEqual(read(),{code:'MK_UNKNOWN_NAME',severity:'error',message:"Unknown variable 'missing'",location:{file:dep,line:2,column:10}});
+    const plain=invoke('check',entry); assert.equal(plain.status,1); assert.equal(plain.stdout,''); assert.match(plain.stderr,/return missing;\n\s+\^/);
+    writeFileSync(dep,'fn helper(): int {return true;}'); assert.equal(read().code,'MK_TYPE');
+    writeFileSync(dep,'fn helper(): int {return @;}'); assert.equal(read().code,'MK_SOURCE');
+    writeFileSync(dep,'import "a.mku"; fn helper(): int {return 1;}'); assert.equal(read().code,'MK_IMPORT');
+    rmSync(dep); const absent=read(); assert.equal(absent.code,'MK_IMPORT'); assert.equal(absent.location.file,entry);
+    writeFileSync(dep,'fn helper(): int {return 1;}'); assert.equal(invoke('check','--json',entry).status,0);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+test('machine check reports I/O and malformed invocations without mixing human text into stdout',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'melloku-json-')); const absent=join(dir,'missing.mku');
+  try {
+    const r=invoke('check','--json',absent); assert.equal(r.status,1); assert.equal(r.stderr,'');
+    assert.equal(JSON.parse(r.stdout).diagnostics[0].code,'MK_INPUT'); assert.equal(JSON.parse(r.stdout).diagnostics[0].location,null);
+    for(const args of [['--json'],['--json','--json',absent],['--json',absent,'extra'],['--json','--other']]){
+      const bad=invoke('check',...args); assert.equal(bad.status,2); assert.equal(bad.stderr,''); assert.equal(JSON.parse(bad.stdout).diagnostics[0].code,'MK_USAGE');
+    }
+    assert.equal(invoke('run','--json',absent).status,2);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('plain and JSON static checks leave the execution backend unloaded',()=>{
+  const entry=resolve('examples/checked-squares.mku');
+  for(const flags of [[],['--json']]){
+    const probe="process.argv=[process.execPath,...process.argv.slice(1)];require(process.argv[1]);"+
+      "process.stderr.write(String(Boolean(require.cache[require.resolve('./dist/src/cli-execute')])));";
+    const r=spawnSync(process.execPath,['-e',probe,cli,'check',...flags,entry],{encoding:'utf8'});
+    assert.equal(r.status,0); assert.equal(r.stderr,'false');
+  }
+});

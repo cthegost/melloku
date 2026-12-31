@@ -10,3 +10,25 @@ Next research / engineering tasks, not commitments:
 - Cross-platform CI, package release verification, documentation, editor grammar (no VS Code plugin installed yet).
 
 The asset-free Crystal Runner example is optional; tower-defense rules are included only as test fixtures. No generated game/application/site or third-party assets are released here.
+
+## Practical language growth (sequenced experiments, not claims of support)
+
+1. **f64 (dev.1 + dev.2)**: AST/IR/WASM, numeric host and typed native C17 internal slots under the existing int entry. Next: versioned numeric native ABI without replacing
+   the existing run/bench runner. Disable FP contraction/fast math and reject
+   unsupported formatting rather than making it differ silently.
+2. **Value structs / tagged enums**: nominal types, field checking and initialization,
+   by-value immutable semantics first; explicit layout at the ABI. No aliasing
+   guesses. Exhaustive match and a small Option/Result before exceptions.
+3. **Typed collections**: f64 array first, predictable bounds/allocation;
+   borrowed views and bulk host transfer with a versioned ABI. Only then generic
+   vectors/maps, ownership rules and efficient native storage. Keep step limits.
+4. **Native strings/I/O**: same UTF-8/Unicode rules and explicit allocation/output
+   caps; filesystem/network/time via explicit host capabilities. No trusted pointer
+   access from untrusted source.
+5. **Explicit errors/Result**, module namespaces, visibility and deterministic
+   dependency fingerprints, incremental checker. Existing relative imports stay.
+6. **FFI**: explicit signatures, versioned data layout and ownership; build/package
+   reproducibly for Linux/macOS, then actual Windows x64 tests. No UI toolkit rewrite.
+   Compare a real component against original program output/side effects, latency,
+   memory, cancellation and startup. Integrate only after a measured improvement
+   or demonstrable correctness/development benefit on target hardware.

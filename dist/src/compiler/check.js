@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.knownExpressionTypes = knownExpressionTypes;
 exports.check = check;
 const index_1 = require("./index");
 // Only suggest one unambiguous nearby spelling; ties produce no guess.
@@ -46,9 +47,14 @@ class Scope {
     *visible() { yield* this.names.keys(); if (this.parent)
         yield* this.parent.visible(); }
     get(name, loc) { const value = this.lookup(name); if (value)
-        return value; throw new index_1.VibeError(loc, `Unknown variable '${name}'${suggestion(name, this.visible())}`); }
+        return value; throw new index_1.VibeError(loc, `Unknown variable '${name}'${suggestion(name, this.visible())}`, 'MK_UNKNOWN_NAME'); }
 }
+// The compiler returns a trusted checked AST. Keep its static types separately,
+// rather than adding runtime tags to every numeric value or serializing a map.
+const checkedTypes = new WeakMap();
+function knownExpressionTypes(program) { return checkedTypes.get(program); }
 function check(program, builtins, fallback) {
+    checkedTypes.delete(program);
     const types = new WeakMap();
     const signatures = new Map(builtins);
     for (const fn of program.functions) {
@@ -62,16 +68,16 @@ function check(program, builtins, fallback) {
     if (main.params.length !== 0 || main.result !== 'int')
         throw new index_1.VibeError(main.loc, "Function 'main' must have signature fn main(): int");
     function expect(actual, expected, loc) { if (actual !== expected)
-        throw new index_1.VibeError(loc, `Expected ${expected}, got ${actual}`); }
+        throw new index_1.VibeError(loc, `Expected ${expected}, got ${actual}`, 'MK_TYPE'); }
     function expression(e, scope) { const result = infer(e, scope); types.set(e, result); return result; }
     function infer(e, scope) {
         switch (e.kind) {
-            case 'literal': return typeof e.value === 'number' ? 'int' : typeof e.value === 'boolean' ? 'bool' : 'string';
+            case 'literal': return e.literalType === 'f64' ? 'f64' : typeof e.value === 'number' ? 'int' : typeof e.value === 'boolean' ? 'bool' : 'string';
             case 'var': return scope.get(e.name, e.loc);
             case 'call': {
                 const options = signatures.get(e.name);
                 if (!options)
-                    throw new index_1.VibeError(e.loc, `Unknown function '${e.name}'${suggestion(e.name, signatures.keys())}`);
+                    throw new index_1.VibeError(e.loc, `Unknown function '${e.name}'${suggestion(e.name, signatures.keys())}`, 'MK_UNKNOWN_NAME');
                 const arity = options.filter(sig => sig.params.length === e.args.length);
                 if (!arity.length)
                     throw new index_1.VibeError(e.loc, `Function '${e.name}' expects ${options[0].params.length} arguments, got ${e.args.length}`);
@@ -79,14 +85,20 @@ function check(program, builtins, fallback) {
                 const match = arity.find(sig => sig.params.every((type, i) => type === types[i]));
                 if (!match) {
                     const expected = arity.map(sig => `${e.name}(${sig.params.join(', ')}): ${sig.result}`).join(' or ');
-                    throw new index_1.VibeError(e.loc, `No matching signature for '${e.name}(${types.join(', ')})'; expected ${expected}`);
+                    throw new index_1.VibeError(e.loc, `No matching signature for '${e.name}(${types.join(', ')})'; expected ${expected}`, 'MK_TYPE');
                 }
                 return match.result;
             }
             case 'unary': {
-                const type = e.op === '!' ? 'bool' : 'int';
-                expect(expression(e.value, scope), type, e.loc);
-                return type;
+                const operand = expression(e.value, scope);
+                if (e.op === '!') {
+                    expect(operand, 'bool', e.loc);
+                    return 'bool';
+                }
+                if (operand === 'f64')
+                    return 'f64';
+                expect(operand, 'int', e.loc);
+                return 'int';
             }
             case 'binary': {
                 const left = expression(e.left, scope), right = expression(e.right, scope);
@@ -104,6 +116,10 @@ function check(program, builtins, fallback) {
                 if (e.op === '+' && left === 'string') {
                     expect(right, 'string', e.loc);
                     return 'string';
+                }
+                if (left === 'f64') {
+                    expect(right, 'f64', e.loc);
+                    return ['<', '<=', '>', '>='].includes(e.op) ? 'bool' : 'f64';
                 }
                 expect(left, 'int', e.loc);
                 expect(right, 'int', e.loc);
@@ -154,5 +170,6 @@ function check(program, builtins, fallback) {
         if (!block(fn.body, scope, fn.result))
             throw new index_1.VibeError(fn.loc, `Function '${fn.name}' may end without return`);
     }
+    checkedTypes.set(program, types);
     return types;
 }

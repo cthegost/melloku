@@ -10,6 +10,7 @@ export function packageWasm(artifact:WasmArtifact,destination:string):void {
     writeFileSync(join(destination,'program.wasm'),artifact.bytes);
     writeFileSync(join(destination,'program.json'),JSON.stringify({version:1,locations:artifact.locations,strings:artifact.strings,functions:artifact.functions})+'\n');
     const dist=resolve(__dirname,'..');
+    copyFileSync(resolve(dist,'../../LICENSE'),join(destination,'MELLOKU-LICENSE.txt'));
     for (const file of ['wasm/host.js','runtime/limits.js','runtime/conversion.js','runtime/strings.js','runtime/int-array.js','compiler/diagnostics.js','input.js']) copyFileSync(join(dist,file),join(destination,file));
     copyFileSync(resolve(dist,'../../support/wasm-runner.cjs'),join(destination,'run.cjs'));
   } catch (error:unknown) { rmSync(destination,{recursive:true,force:true}); throw error; }
