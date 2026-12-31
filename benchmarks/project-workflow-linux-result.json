@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "metric": "wall ms, cold process per CLI invocation, warm filesystem",
+  "platform": "linux-x64",
+  "node": "v24.24.0",
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "before": "0.2.1-dev.13",
+  "after": "0.2.1-dev.14",
+  "work": "two real report cases on AST and WASM; 4 dev13 invocations vs 1 project test (also checks main return); inline input",
+  "series": [
+    {
+      "legacy": 847.34,
+      "project": 201.969
+    },
+    {
+      "project": 357.503,
+      "legacy": 959.538
+    },
+    {
+      "legacy": 719.133,
+      "project": 148.611
+    },
+    {
+      "project": 196.684,
+      "legacy": 928.504
+    },
+    {
+      "legacy": 735.423,
+      "project": 246.86
+    },
+    {
+      "project": 194.744,
+      "legacy": 846.902
+    },
+    {
+      "legacy": 690.192,
+      "project": 295.776
+    },
+    {
+      "project": 193.848,
+      "legacy": 774.533
+    },
+    {
+      "legacy": 757.183,
+      "project": 189.051
+    }
+  ],
+  "p50": {
+    "legacy": 774.533,
+    "project": 196.684
+  },
+  "pairedWins": 9
+}

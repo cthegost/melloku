@@ -15,20 +15,20 @@
       "sha256": "fddf8a550f412818904f65e209a28ad1b0b92c7d693f1b94bcdb5ef9c3596e93"
     },
     "README.md": {
-      "bytes": 16954,
-      "sha256": "7926b525ed5c3e2150126d947f109a9935b7d6f178f7535bbfdc50f0400ee7ee"
+      "bytes": 17302,
+      "sha256": "ebb5b21bca4f1820d8c5170e11d5a3c79a61547f9788de002eead817abb3f46b"
     },
     "README.ru.md": {
-      "bytes": 10810,
-      "sha256": "e7505300c184bf7be70a6e359e03e95f9fd3e57b8c96ce7595fa4803d246510e"
+      "bytes": 11352,
+      "sha256": "69b336a04fb3d510afd9bcf7f3d1d5985e1b154db9249d1326d6a2f2a1102c4f"
     },
     "RELEASE-STATUS.md": {
       "bytes": 1355,
-      "sha256": "27f12c0eb584a17d54f6873fe78269bd708b4502b422963799f84b7d6d98558e"
+      "sha256": "9cbccc3da2c7b4e50327fa3356152f5e5bedde40531579127bfee677611b4f64"
     },
     "RELEASE_NOTES.md": {
-      "bytes": 12942,
-      "sha256": "4dca5019bed3ed72849436f84ff731fc213f1a60d25268c9c2f1a659033456f5"
+      "bytes": 13258,
+      "sha256": "2fe3ffc5263c458aa2c585e99f98bfad987ad6c9b0fb4aeb069539d62b84450a"
     },
     "ROADMAP.md": {
       "bytes": 5882,
@@ -358,6 +358,14 @@
       "bytes": 31,
       "sha256": "9478517bb58ea2b44b839382a39d31382441f8745be81baacaccde15d8eaddbe"
     },
+    "benchmarks/project-workflow-linux-result.json": {
+      "bytes": 1048,
+      "sha256": "df29514f7af6b17e9cd9266af8ea9f0a5eb4dc8946d7f70886b69d7e53446f89"
+    },
+    "benchmarks/project-workflow.cjs": {
+      "bytes": 2438,
+      "sha256": "c278b09ba5d28f1675e1b6a3260c5685b6eee91bc5e238353b063d7117ba8e97"
+    },
     "benchmarks/proof-hot-counters.cjs": {
       "bytes": 2919,
       "sha256": "3de7160f8ae674c91c7657989db6ab991f0bebad900b8841aff96f4b6f5ea610"
@@ -623,8 +631,8 @@
       "sha256": "4df614fd56217833b6f82212a57f564b7b7d154b65a76d11b09b1bc0fdb3adee"
     },
     "dist/src/cli.js": {
-      "bytes": 7522,
-      "sha256": "212a7d297445ea45d4c061ffdaca50e5f3f86a877a08a481d1a2a821a30b51b5"
+      "bytes": 7854,
+      "sha256": "f96761b7f4e9ef9a3fddaa8dc591fb3dcab0cd5bbc9b45e6b87a44027d17d17b"
     },
     "dist/src/compiler/check.js": {
       "bytes": 20319,
@@ -665,6 +673,14 @@
     "dist/src/output.js": {
       "bytes": 6558,
       "sha256": "384b570fdd962adfb256babd79cf1020cfbede0a481d756817071b7876120d3f"
+    },
+    "dist/src/project-cli.js": {
+      "bytes": 3392,
+      "sha256": "86f6b0df8718843be45102c6174c492f78419530910a52becf8b4ce9cf44589f"
+    },
+    "dist/src/project.js": {
+      "bytes": 6010,
+      "sha256": "456e66c44e99f1191c5bb37826c9f2caa4ea4ce15cf55b24549cca242efa7630"
     },
     "dist/src/run-options.js": {
       "bytes": 1258,
@@ -812,7 +828,7 @@
     },
     "dist/test/melloku-migration.test.js": {
       "bytes": 15399,
-      "sha256": "45b34bd29fd53a4f37fc089e618b7257918acd8104ef273c7df01cca6589afb7"
+      "sha256": "f5a872235a2e3ae8c4731a30182c34798da304d9cd26bfcbe6a75cac38c9a6fe"
     },
     "dist/test/modules.test.js": {
       "bytes": 5884,
@@ -841,6 +857,10 @@
     "dist/test/native.test.js": {
       "bytes": 21830,
       "sha256": "d258e57f34a42d7562eb81780971a92b15e1d5fd2982dc1bdb0a98286b0c735e"
+    },
+    "dist/test/project.test.js": {
+      "bytes": 11856,
+      "sha256": "06d927485e0c3f6f733ce15ec4cb80d73e16dcfae36a49e75d644f7acf7d9e66"
     },
     "dist/test/record-map.test.js": {
       "bytes": 13238,
@@ -961,6 +981,10 @@
     "docs/performance-lab09.md": {
       "bytes": 8116,
       "sha256": "7be9f925bed9731f762fc64645bb91256cc89ec8b613c6febd5bc7138bcd883a"
+    },
+    "docs/project-workflow.md": {
+      "bytes": 4646,
+      "sha256": "34ba1326c47cd98ee434a77298f978e8c2556a508c2c27396edbd07dc432dc74"
     },
     "docs/record-maps.md": {
       "bytes": 8665,
@@ -1086,6 +1110,10 @@
       "bytes": 1537,
       "sha256": "aa597c0e9916d91a56f82046115a281e06367faa5131d9c782e2f00839cdc67e"
     },
+    "examples/options-frame-report/melloku.json": {
+      "bytes": 531,
+      "sha256": "5f2e5879c487146d0b0765916f164e12560bc2c0eefdae27a974d5d7d5f4414a"
+    },
     "examples/options-frame-report/model.mku": {
       "bytes": 507,
       "sha256": "696ec1d7414e123e441949304e5a358db2eae1a9c05c4526a40d479af3abbe50"
@@ -1160,11 +1188,11 @@
     },
     "package-lock.json": {
       "bytes": 13379,
-      "sha256": "ef9f1e4ba4fb30ff450793c92cd44462bed99fbdadeab28fba99ebc62ef9d1dc"
+      "sha256": "23f00acf00442e01e0e918ab8f5348eb67f4d0ad66779a3c2e758f6f47d79156"
     },
     "package.json": {
       "bytes": 1700,
-      "sha256": "b163c6ef9c0e9eaa8472d719a0d37d872ca9ca803697585ee40d1c9e7d278998"
+      "sha256": "0aa00ae9208240118637650e3c91a44c3270383c5b23660dcf766443962e6b03"
     },
     "scripts/build-crystal-runner.cjs": {
       "bytes": 1383,
@@ -1179,8 +1207,8 @@
       "sha256": "3887a738ba756805dcb8aabd09b5e1199d2085f9f8c5ed481536fd7a78a0b9bc"
     },
     "src/cli.ts": {
-      "bytes": 6606,
-      "sha256": "a456ef8924ac3f3398d1a0f70b63af935fd871cf8e269dba04beea6999769c45"
+      "bytes": 6958,
+      "sha256": "290898b39898ec43266089c23ecf5333aae65aaf6558719e9a33638a2d235ae9"
     },
     "src/compiler/check.ts": {
       "bytes": 15973,
@@ -1221,6 +1249,14 @@
     "src/output.ts": {
       "bytes": 5314,
       "sha256": "8f28ce2bbe0929453813a5c5e321b53b17a8e56d3ce8ddda47d1384b5b1a513b"
+    },
+    "src/project-cli.ts": {
+      "bytes": 2836,
+      "sha256": "a4a3cb2d65adf05258d5720b7844b6f409cda39e01e48eae104a29b077100a20"
+    },
+    "src/project.ts": {
+      "bytes": 5349,
+      "sha256": "d5111c6927a434fe7e7870c4c981b487ffa95e7844bc57b0d987e1c1348a0f16"
     },
     "src/run-options.ts": {
       "bytes": 1032,
@@ -1392,7 +1428,7 @@
     },
     "test/melloku-migration.test.ts": {
       "bytes": 12542,
-      "sha256": "c59bc1ec03459f9506ce27f9ad732b65fefbfd4f7b9750c31b56e59d53f428d7"
+      "sha256": "390cdf971db76a7b7469ab015165bd6574b0f17c683515a97ee1490077b1c434"
     },
     "test/modules.test.ts": {
       "bytes": 4339,
@@ -1421,6 +1457,10 @@
     "test/native.test.ts": {
       "bytes": 18795,
       "sha256": "a5882eee1112b9c30725f4af1942dc12a8ac169149c6e5e1b4c4cbeb2abd6e8f"
+    },
+    "test/project.test.ts": {
+      "bytes": 8717,
+      "sha256": "79afdbc0c9e0d374c2d5b3b33f194dc0b5c22e9e7191f3500806b2fb57dae1f6"
     },
     "test/record-map.test.ts": {
       "bytes": 10518,

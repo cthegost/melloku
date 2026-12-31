@@ -1,3 +1,7 @@
+# dev.14: explicit project workflow
+
+- One manifest for checking a declared import graph, running deterministic dual-backend tests and building a standalone WASM package. Existing file CLI, project code license and native ABI are unchanged. [Details, caps, reproducibility and benchmark](docs/project-workflow.md).
+
 # dev.13: explicit CLI arguments and atomic output capability
 
 - Guest arguments only after --, validated bounded immutable snapshot, checked retrieval with exact string allocation; opt-in argument WASM imports.

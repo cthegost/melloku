@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.14: projects that check, test and build from one manifest.** Run `node dist/src/cli.js project test examples/options-frame-report/melloku.json` to check a real two-module tool on AST and WASM. A project declares its exact source graph and builds a relocatable, reproducible runnable package. [Commands and limits](docs/project-workflow.md).
+
 **Dev.13: practical CLI capabilities.** Explicit guest arguments after `--` via `io::arg_count` / `io::arg`; `--output FILE` stages budgeted print output with a bounded UTF-8 buffer and atomically publishes a new file without overwriting. The [filtered frame report](docs/cli-capabilities.md) works through source CLI and independent WASM packages. No ambient guest filesystem or native text/argument ABI.
 
 **Dev.12: a bounded string-key record map.** `map<Clip>` preserves insertion order and uses a deterministic balanced index rather than a guest linear scan or an uncontrolled hash collision chain. Checked index/get/set and stable insertion slots work in AST/IR/portable WASM. The [indexed clip report](docs/record-maps.md) is verified against the previous vector report on identical inputs. No native map/text ABI or general generic system.

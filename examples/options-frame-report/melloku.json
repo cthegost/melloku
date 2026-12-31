@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "entry": "main.mku",
+  "modules": ["main.mku", "model.mku"],
+  "tests": [
+    {
+      "name": "empty",
+      "stdout": "threshold_ms=16\nrejected=0\nskipped=0\n",
+      "result": 0
+    },
+    {
+      "name": "filtered-unicode",
+      "args": ["20", "🎥 тест"],
+      "lines": ["Intro\t12", "🎥 тест\t32", "missing", "Intro\t18", "", "Outro\t16", "🎥 тест\t0", "neg\t-1"],
+      "stdout": "threshold_ms=20\n🎥 тест\t2\t1\t32\nrejected=3\nskipped=3\n",
+      "result": 0
+    }
+  ]
+}

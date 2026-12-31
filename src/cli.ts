@@ -32,6 +32,8 @@ Commands:
   wasm <file> [--input data] [--output file] [-- arguments]   Check and run a program using WebAssembly
   build-wasm <file> <directory>  Create a runnable WASM package
   build-native <file> <export> <directory>  Experimental macOS arm64/x64 or Linux x64 AOT
+  project check|test <manifest>  Validate a declared source graph or test it on AST + WASM
+  project build <manifest> <directory>  Build a reproducible standalone WASM package
   help          Show this help
 
 Shortcut: melloku <file> runs the program. New files: .mku; legacy .vibe remains supported.\nLocal commands: npm run melloku -- ... or npm run vibe -- ...\nWASM build option: MELLOKU_WASM_ARITHMETIC=inline|host (default inline).\nNative build options: MELLOKU_NATIVE_OPTIMIZATION=stock|s1 (default stock), MELLOKU_NATIVE_TARGET=darwin-arm64|darwin-x64|linux-x64 (default current host; no cross-OS builds).\nNative typed bulk experiment: MELLOKU_NATIVE_ABI=f64-array-v1 (default int-v1; stock only).\nLegacy VIBE_* environment names remain accepted; conflicting aliases are rejected.`;
@@ -46,7 +48,10 @@ function reportCheck(diagnostic?:CheckDiagnostic):void {
 const rawArgs=process.argv.slice(2);
 const jsonCheck=rawArgs[0]==='check' && rawArgs.includes('--json');
 const args=jsonCheck ? rawArgs.filter(arg=>arg!=='--json') : rawArgs;
-if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] === '-h')) {
+if(rawArgs[0]==='project' && rawArgs.length>1){
+  const {projectCommand}=require('./project-cli') as typeof import('./project-cli');
+  projectCommand(rawArgs.slice(1));
+} else if (args.length === 1 && (args[0] === 'help' || args[0] === '--help' || args[0] === '-h')) {
   console.log(usage);
 } else {
   const command = args.length === 1 ? 'run' : args[0];
