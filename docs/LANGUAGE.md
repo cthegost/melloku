@@ -1,6 +1,6 @@
 # Melloku 0.2 language reference
 
-The [detailed specification](../SPEC.md) describes the checked semantics and ABIs. This is a compact introduction to the implemented features. Dev.6–dev.8 change no language syntax: [experimental WASM execution modes](WASM-PERFORMANCE.md) remain explicit opt-ins.
+The [detailed specification](../SPEC.md) describes the checked semantics and ABIs. This is a compact introduction to the implemented features. Dev.6–dev.9 change no language syntax: [experimental WASM execution modes](WASM-PERFORMANCE.md) remain explicit opt-ins.
 
 ## Program and types
 
@@ -89,7 +89,7 @@ for exact semantics and [the fractional ROI example](../examples/roi-overlap.mku
 
 ## Dense f64 arrays (dev.4)
 
-`f64_array_new(int):f64_array`, `f64_array_length(f64_array):int`, `f64_array_get(f64_array,int):f64`, `f64_array_set(f64_array,int,f64):f64`. Fixed 0..1m elements, 16+8*N logical allocation bytes, dense Float64Array, shared mutable guest references, checked indices, no implicit int conversions. Immutable records cannot contain f64 arrays. `callF64Array(name,input)` is an explicit host-only bridge for f64_array → int/f64 signatures; copies nonshared Float64Array view to private budgeted storage, one execution budget, no raw handles. Dev.8 adds a separate `callF64ArrayResult(name,input):Float64Array` for the exact f64_array → f64_array signature; returning an existing handle still creates an independent copy charged for logical allocation and binary payload in the same output budget as text. No raw handles or views escape. [Contract and complete ROI example](ROI-BULK.md). AST/IR/WASM supported, native array graph rejected. See SPEC.md and examples/f64-array-rms.mku.
+`f64_array_new(int):f64_array`, `f64_array_length(f64_array):int`, `f64_array_get(f64_array,int):f64`, `f64_array_set(f64_array,int,f64):f64`. Fixed 0..1m elements, 16+8*N logical allocation bytes, dense Float64Array, shared mutable guest references, checked indices, no implicit int conversions. Immutable records cannot contain f64 arrays. `callF64Array(name,input)` is an explicit host-only bridge for f64_array → int/f64 signatures; copies nonshared Float64Array view to private budgeted storage, one execution budget, no raw handles. Dev.8 adds a separate `callF64ArrayResult(name,input):Float64Array` for the exact f64_array → f64_array signature; returning an existing handle still creates an independent copy charged for logical allocation and binary payload in the same output budget as text. No raw handles or views escape. [Contract and complete ROI example](ROI-BULK.md). AST/IR/WASM supported. Default int native ABI still rejects array graphs. Dev.9 opt-in stock native f64-array-v1 supports the exact public f64_array → f64_array signature and internal checked arrays, copied raw binary64 file result; [native bulk ABI](native-bulk-lab11.md). See SPEC.md and examples/f64-array-rms.mku.
 
 ## Tagged enum and exhaustive match (dev.5)
 

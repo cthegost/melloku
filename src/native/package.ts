@@ -107,7 +107,8 @@ export function buildNative(program:IRProgram,entryName:string,destination:strin
   try{
     writeFileSync(join(dest,'program.c'),source,{encoding:'utf8',flag:'wx'});
     copyFileSync(resolve(support,'../../LICENSE'),join(dest,'MELLOKU-LICENSE.txt'));
-    for(const file of ['runtime.h','runner.h']){
+    const supportFiles=options.entryABI==='f64-array-v1'?['runtime.h','bulk-runtime.h','bulk-runner.h']:['runtime.h','runner.h'];
+    for(const file of supportFiles){
       copyFileSync(join(support,file),join(dest,file));
     }
     const scratch=mkdtempSync(join(dest,'.compile-'));
@@ -131,9 +132,9 @@ export function buildNative(program:IRProgram,entryName:string,destination:strin
       if(!version)throw new Error('Native compiler did not report its version');
       checked(invoke(spec.flags));
       const binary=inspectNativeBinary(join(dest,'program'),target);
-      const inputs=Object.fromEntries(['program.c','runtime.h','runner.h'].map(name=>[name,createHash('sha256').update(readFileSync(join(dest,name))).digest('hex')]));
+      const inputs=Object.fromEntries(['program.c',...supportFiles].map(name=>[name,createHash('sha256').update(readFileSync(join(dest,name))).digest('hex')]));
       // Informational identity; not a signature or a general security attestation.
-      const metadata={formatVersion:1,target,optimization:options.optimization??'stock',
+      const metadata={formatVersion:1,target,optimization:options.optimization??'stock',...(options.entryABI==='f64-array-v1'?{entryABI:options.entryABI}:{}),
         compiler:{path:spec.compiler,version,argv:spec.flags,launcher:{path:command.path,prefix:command.prefix}},binary:{format:spec.format,...binary},inputs};
       writeFileSync(join(dest,'target.json'),JSON.stringify(metadata,null,2)+'\n',{encoding:'utf8',flag:'wx'});
     }finally{rmSync(scratch,{recursive:true,force:true});}

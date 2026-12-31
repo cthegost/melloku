@@ -118,7 +118,8 @@ function buildNative(program, entryName, destination, options = {}) {
     try {
         (0, node_fs_1.writeFileSync)((0, node_path_1.join)(dest, 'program.c'), source, { encoding: 'utf8', flag: 'wx' });
         (0, node_fs_1.copyFileSync)((0, node_path_1.resolve)(support, '../../LICENSE'), (0, node_path_1.join)(dest, 'MELLOKU-LICENSE.txt'));
-        for (const file of ['runtime.h', 'runner.h']) {
+        const supportFiles = options.entryABI === 'f64-array-v1' ? ['runtime.h', 'bulk-runtime.h', 'bulk-runner.h'] : ['runtime.h', 'runner.h'];
+        for (const file of supportFiles) {
             (0, node_fs_1.copyFileSync)((0, node_path_1.join)(support, file), (0, node_path_1.join)(dest, file));
         }
         const scratch = (0, node_fs_1.mkdtempSync)((0, node_path_1.join)(dest, '.compile-'));
@@ -145,9 +146,9 @@ function buildNative(program, entryName, destination, options = {}) {
                 throw new Error('Native compiler did not report its version');
             checked(invoke(spec.flags));
             const binary = inspectNativeBinary((0, node_path_1.join)(dest, 'program'), target);
-            const inputs = Object.fromEntries(['program.c', 'runtime.h', 'runner.h'].map(name => [name, (0, node_crypto_1.createHash)('sha256').update((0, node_fs_1.readFileSync)((0, node_path_1.join)(dest, name))).digest('hex')]));
+            const inputs = Object.fromEntries(['program.c', ...supportFiles].map(name => [name, (0, node_crypto_1.createHash)('sha256').update((0, node_fs_1.readFileSync)((0, node_path_1.join)(dest, name))).digest('hex')]));
             // Informational identity; not a signature or a general security attestation.
-            const metadata = { formatVersion: 1, target, optimization: options.optimization ?? 'stock',
+            const metadata = { formatVersion: 1, target, optimization: options.optimization ?? 'stock', ...(options.entryABI === 'f64-array-v1' ? { entryABI: options.entryABI } : {}),
                 compiler: { path: spec.compiler, version, argv: spec.flags, launcher: { path: command.path, prefix: command.prefix } }, binary: { format: spec.format, ...binary }, inputs };
             (0, node_fs_1.writeFileSync)((0, node_path_1.join)(dest, 'target.json'), JSON.stringify(metadata, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' });
         }

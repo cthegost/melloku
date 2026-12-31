@@ -5,13 +5,13 @@ import { prove } from './interval';
 import { readMellokuEnvironment } from '../runtime/limits';
 
 type Item = { f:IRFunction; id:number };
-export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1' }>;
+export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1'; entryABI?: 'int-v1' | 'f64-array-v1' }>;
 export function nativeBuildOptionsFromEnv(env:Readonly<Record<string,string|undefined>>):NativeBuildOptions {
-  const option=readMellokuEnvironment(env,'VIBE_NATIVE_OPTIMIZATION');
-  if(option===undefined)return {};
-  const {name,value}=option;
-  if(value!=='stock'&&value!=='s1')throw new RangeError(name+' must be stock or s1');
-  return {optimization:value};
+  const option=readMellokuEnvironment(env,'VIBE_NATIVE_OPTIMIZATION'),abi=readMellokuEnvironment(env,'VIBE_NATIVE_ABI');
+  const optimization=option?.value,entryABI=abi?.value;
+  if(optimization!==undefined&&optimization!=='stock'&&optimization!=='s1')throw new RangeError(option!.name+' must be stock or s1');
+  if(entryABI!==undefined&&entryABI!=='int-v1'&&entryABI!=='f64-array-v1')throw new RangeError(abi!.name+' must be int-v1 or f64-array-v1');
+  return {...(optimization===undefined?{}:{optimization}),...(entryABI===undefined?{}:{entryABI})};
 }
 type EmitFlavor = Readonly<{suffix?:string;calleeSuffix?:string;quiet?:boolean;proofs?:ReadonlySet<number>}>;
 const primitive=new Set<VibeType>(['int','bool','int_array','f64']);
@@ -21,6 +21,9 @@ const binaryMath:Readonly<Record<string,string>>={'+':'v_add','-':'v_sub','*':'v
 const comparisons=new Set(['<','>','<=','>=','==','!=']);
 const nativeBuiltins:Readonly<Record<string,string>>={
   int_array_new:'v_array_new',int_array_length:'v_array_length',int_array_get:'v_array_get',int_array_set:'v_array_set'
+};
+const bulkBuiltins:Readonly<Record<string,string>>={
+  f64_array_new:'v_f64_array_new',f64_array_length:'v_f64_array_length',f64_array_get:'v_f64_array_get',f64_array_set:'v_f64_array_set'
 };
 const MAX_FUNCTIONS=64, MAX_INSTRUCTIONS=20_000, MAX_FUNCTION_INSTRUCTIONS=2_048;
 const MAX_FRAME_VALUES=256, MAX_C_BYTES=4*1024*1024;
@@ -56,19 +59,27 @@ function cString(value:string):string {
 export function emitNativeC(program:IRProgram,entryName:string,options:NativeBuildOptions={}):string {
   const optimization=options.optimization??'stock';
   if(optimization!=='stock'&&optimization!=='s1')throw new RangeError('Invalid native optimization mode');
+  const entryABI=options.entryABI??'int-v1';
+  if(entryABI!=='int-v1'&&entryABI!=='f64-array-v1')throw new RangeError('Invalid native entry ABI');
+  const bulk=entryABI==='f64-array-v1';
+  if(bulk&&optimization!=='stock')throw new RangeError('Native f64-array-v1 ABI supports stock lowering only');
+  const types=bulk?new Set<VibeType>([...primitive,'f64_array']):primitive;
+  const isBuiltin=(name:string)=>builtinNames.has(name)||(bulk&&Object.hasOwn(bulkBuiltins,name));
   requireCondition(program.meteringVersion===1,'Rebuild unmetered VIBE IR');
   const byName=new Map<string,Item>();
   for(const [id,f] of program.functions.entries()){
     requireCondition(!byName.has(f.name),'Duplicate checked IR function');byName.set(f.name,{f,id});
   }
   const start=byName.get(entryName);
-  if(!start)throw new Error('AOT requires an exported int function with int arguments: '+entryName);
+  if(!start)throw new Error('AOT requires an exported '+(bulk?'f64_array function with one f64_array argument: ':'int function with int arguments: ')+entryName);
   if([start.f.result,...start.f.params].some(t=>t.startsWith('enum:')))unsupported(start.f.loc,'enums are not supported by native AOT yet; use WASM');
-  if([start.f.result,...start.f.params].includes('f64_array'))unsupported(start.f.loc,'f64_array is not supported by native AOT yet; use WASM');
+  if(!bulk&&[start.f.result,...start.f.params].includes('f64_array'))unsupported(start.f.loc,'f64_array is not supported by native AOT yet; use WASM');
   if([start.f.result,...start.f.params].some(t=>t.startsWith('record:')))unsupported(start.f.loc,'records are not supported by native AOT yet; use WASM');
-  if([start.f.result,...start.f.params].includes('f64'))unsupported(start.f.loc,'the native public entry still requires int arguments and result; f64 is supported internally');
-  if(start.f.result!=='int'||start.f.params.some(t=>t!=='int'))unsupported(start.f.loc,'AOT requires an exported int function with int arguments');
-  const selected=new Map<string,Item>();let instructions=0,hasFloat=false;
+  if(!bulk&&[start.f.result,...start.f.params].includes('f64'))unsupported(start.f.loc,'the native public entry still requires int arguments and result; f64 is supported internally');
+  if(bulk){
+    if(start.f.result!=='f64_array'||start.f.params.length!==1||start.f.params[0]!=='f64_array')unsupported(start.f.loc,'f64-array-v1 requires exactly f64_array -> f64_array');
+  }else if(start.f.result!=='int'||start.f.params.some(t=>t!=='int'))unsupported(start.f.loc,'AOT requires an exported int function with int arguments');
+  const selected=new Map<string,Item>();let instructions=0,hasFloat=bulk;
   function visit(item:Item):void {
     const {f}=item;
     if(selected.has(f.name))return;
@@ -79,24 +90,24 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     requireCondition(f.params.length<=f.locals.length && f.steps.length<=f.code.length,'Invalid checked IR locals or metering');
     if(f.locals.length>MAX_FRAME_VALUES)limit(f.loc,'too many locals');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('enum:')))unsupported(f.loc,'enums are not supported by native AOT yet; use WASM');
-    if([...f.params,...f.locals,f.result].includes('f64_array'))unsupported(f.loc,'f64_array is not supported by native AOT yet; use WASM');
+    if(!bulk&&[...f.params,...f.locals,f.result].includes('f64_array'))unsupported(f.loc,'f64_array is not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('record:')))unsupported(f.loc,'records are not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].includes('f64'))hasFloat=true;
-    if(![...f.params,...f.locals,f.result].every(t=>primitive.has(t)))unsupported(f.loc,'string types are outside the numeric/bool/int_array subset');
+    if(![...f.params,...f.locals,f.result].every(t=>types.has(t)))unsupported(f.loc,'string types are outside the numeric/bool/int_array subset');
     // Reject unsupported operations in the selected functions, including dead branches.
     for(const ins of f.code){
       if(ins.op==='enum_new'||ins.op==='enum_tag'||ins.op==='enum_get')unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
       if(ins.op==='record_new'||ins.op==='record_get')unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');
       if(ins.op==='const'&&ins.type==='f64'||(ins.op==='binary'||ins.op==='unary')&&(ins.operandType==='f64'||ins.resultType==='f64')||ins.op==='call'&&(ins.argumentTypes.includes('f64')||ins.resultType==='f64'))
         hasFloat=true;
-      if(ins.op==='const'&&!primitive.has(ins.type))unsupported(ins.loc,'string literal');
-      if((ins.op==='binary'||ins.op==='unary')&&(!primitive.has(ins.operandType)||!primitive.has(ins.resultType)||ins.operandType==='int_array'))unsupported(ins.loc,'operator on '+ins.operandType);
+      if(ins.op==='const'&&!types.has(ins.type))unsupported(ins.loc,'string literal');
+      if((ins.op==='binary'||ins.op==='unary')&&(!types.has(ins.operandType)||!types.has(ins.resultType)||(ins.operandType==='int_array'||ins.operandType==='f64_array')))unsupported(ins.loc,'operator on '+ins.operandType);
       if(ins.op==='call'){
         if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('enum:')))unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
-        if([...ins.argumentTypes,ins.resultType].includes('f64_array'))unsupported(ins.loc,'f64_array is not supported by native AOT yet; use WASM');
+        if(!bulk&&[...ins.argumentTypes,ins.resultType].includes('f64_array'))unsupported(ins.loc,'f64_array is not supported by native AOT yet; use WASM');
         if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('record:')))unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');
-        if(![...ins.argumentTypes,ins.resultType].every(t=>primitive.has(t)))unsupported(ins.loc,'string I/O or string operation');
-        if(builtinNames.has(ins.name)){
+        if(![...ins.argumentTypes,ins.resultType].every(t=>types.has(t)))unsupported(ins.loc,'string I/O or string operation');
+        if(isBuiltin(ins.name)){
           if(ins.name==='print'&&ins.argumentTypes[0]==='f64')unsupported(ins.loc,'f64 print formatting is not supported by native AOT yet; use WASM or an explicit checked to_int');
           if(ins.name==='print'&&ins.argumentTypes[0]!=='int'&&ins.argumentTypes[0]!=='bool')unsupported(ins.loc,'print type');
         }else{
@@ -208,8 +219,8 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
           const count=v.argumentTypes.length,base=h-count;requireCondition(base>=0,'Invalid IR call stack');
           const tail=Array.from({length:count},(_,n)=>','+s(base+n,v.argumentTypes[n])).join('');
           const dest=s(base,v.resultType);
-          if(builtinNames.has(v.name)){
-            const fn=v.name==='print'?(v.argumentTypes[0]==='int'?'v_print_int':'v_print_bool'):floatBuiltins[v.name]??nativeBuiltins[v.name];
+          if(isBuiltin(v.name)){
+            const fn=v.name==='print'?(v.argumentTypes[0]==='int'?'v_print_int':'v_print_bool'):floatBuiltins[v.name]??nativeBuiltins[v.name]??(bulk?bulkBuiltins[v.name]:undefined);
             requireCondition(fn!==undefined,'Invalid native builtin');append(dest+'='+fn+'(c'+tail+','+pos+');');
           }else{
             const callee=selected.get(v.name);requireCondition(callee!==undefined,'Missing native callee');
@@ -225,13 +236,17 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   const funcs=[...selected.values()].map(item=>emit(item)),exitLoc=loc(start.f.loc);
   const rows=locations.map(l=>'  {'+cString(l.file)+', '+l.line+', '+l.column+'}').join(',\n');
   const body=[
-    '/* Generated from trusted checked VIBE IR. */','#include "runtime.h"',...(hasFloat?['typedef union { vi i; double f; } VSlot;']:[]),
+    '/* Generated from trusted checked VIBE IR. */',bulk?'#include "bulk-runtime.h"':'#include "runtime.h"',...(hasFloat?['typedef union { vi i; double f; } VSlot;']:[]),
     funcs.map(f=>f.signature+';').join('\n'),funcs.map(f=>f.body).join('\n\n'),
     'static const struct { const char *file; unsigned line,column; } positions[]={\n'+rows+'\n};',
-    '#define VIBE_ARGUMENT_COUNT '+start.f.params.length,
-    '#define VIBE_EXIT_LOCATION '+exitLoc,
-    'static vi vibe_entry(VCtx *c, const vi *args) {return '+ident(start.id)+'(c'+start.f.params.map((_,n)=>',args['+n+']').join('')+');}',
-    '#include "runner.h"',''
+    ...(bulk?['#define MELLOKU_BULK_ABI_V1 1',
+      '#define VIBE_EXIT_LOCATION '+exitLoc,
+      'static vi vibe_bulk_entry(VCtx *c, vi input) {return '+ident(start.id)+'(c,input);}',
+      '#include "bulk-runner.h"','']:[
+      '#define VIBE_ARGUMENT_COUNT '+start.f.params.length,
+      '#define VIBE_EXIT_LOCATION '+exitLoc,
+      'static vi vibe_entry(VCtx *c, const vi *args) {return '+ident(start.id)+'(c'+start.f.params.map((_,n)=>',args['+n+']').join('')+');}',
+      '#include "runner.h"',''])
   ].join('\n');
   if(Buffer.byteLength(body)>MAX_C_BYTES)limit(start.f.loc,'generated C is too large');
   // The interval prover is only for checked integer graphs. A float graph

@@ -1,8 +1,10 @@
 # Roadmap
 
-0.2.1-dev.8 is a development candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.
+0.2.1-dev.9 is a development candidate, not a stable release. Current scope: typed AST, IR/WASM, checked integer subset AOT with stock and opt-in S1, macOS arm64/x64 and Linux x64 native target selection, backward compatibility with VIBE.
 
 Dev.6 includes opt-in structured WASM control lowering, exact inline fuel and a bounded private f64 array buffer. Dev.7 adds exact inline call depth and a proof-guarded bounded read-only reduction. Narrow quiet RMS approaches a native control; both file-level repeats and active/cold costs are disclosed, no default switch. [Measurement details](docs/WASM-PERFORMANCE.md). Dev.8 adds a copied typed array result API, public packed fractional ROI batch and bounded opt-in six-page quiet arena. Real geometry benchmark still trails JS/Rust; prioritize proven strided loops or versioned native numeric/array ABI rather than arbitrary application rewrites. [Constraints and measured ROI results](docs/ROI-BULK.md).
+
+Dev.9 adds the explicit stock native f64-array-v1 entry ABI and bounded file runner, Linux x64 verified, macOS untested, default unchanged. Full local ROI file processing improves over current WASM with the same checked resource semantics; Rust copied/budgeted controls stay faster and direct JS is mixed. Next validate a real component on target hardware and consider broader versioned native signatures/types, not automatic application rewrites. [Contract and both measured series](docs/native-bulk-lab11.md).
 
 Next research / engineering tasks, not commitments:
 - Expand native support to strings, input and real main; preserve exact Unicode, limits and diagnostics.
@@ -19,7 +21,7 @@ The asset-free Crystal Runner example is optional; tower-defense rules are inclu
    the existing run/bench runner. Disable FP contraction/fast math and reject
    unsupported formatting rather than making it differ silently.
 2. **Value structs (dev.3)**: flat nominal immutable fields and constructors in AST/IR/WASM. Next: nested records, explicit native layout and versioned ABI, tagged enums with exhaustive match and user-defined Option/Result (dev.5, flat primitive payloads). Next generic/nested payloads and native layout before exceptions. No aliasing guesses.
-3. **Typed collections (dev.4)**: fixed dense f64_array and explicit one-call copied input bridge with limits. Dev.8 adds budgeted independent typed array result transfer; no raw views. Next: native typed storage, versioned data layout, then generic vectors/maps and ownership rules. Keep step limits and lifetime isolation.
+3. **Typed collections (dev.4)**: fixed dense f64_array and explicit one-call copied input bridge with limits. Dev.8 adds budgeted independent typed array result transfer; no raw views. Dev.9 implements checked native f64 typed storage and narrow copied file ingress/output ABI. Next: broader versioned data layout and interop, then generic vectors/maps and ownership rules. Keep step limits and lifetime isolation.
 4. **Native strings/I/O**: same UTF-8/Unicode rules and explicit allocation/output
    caps; filesystem/network/time via explicit host capabilities. No trusted pointer
    access from untrusted source.

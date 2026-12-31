@@ -2,6 +2,8 @@
 
 **A small, statically typed programming language with checked integers, explicit resource limits, and more than one execution backend.**
 
+**Dev.9:** a real, opt-in C17 native typed array entry ABI (MELLOKU_NATIVE_ABI=f64-array-v1, stock only). Exactly one f64_array input/output with checked private copies, bounded raw binary64 file runner and atomic new-file publication. Existing int entry ABI, native stock/S1 and WASM defaults are unchanged. Linux x64 verified; macOS targets are available build paths but this ABI has not been physically verified there; Windows remains unsupported. On matched full ROI files, native 4096 p50 1.212/0.754ms vs dev.8 WASM 2.559/1.570ms (9/10 paired wins), 32768 14.492/15.305 vs 28.771/28.231ms (9/10). Rust controls still faster on p50; direct JS results mixed; no language-wide or production-app speed claim. [Exact contract, example, verification and both final series](docs/native-bulk-lab11.md).
+
 **Dev.8:** typed WASM result `callF64ArrayResult(name,input):Float64Array` for exactly one f64_array input and output, budgeted private copies in and out. Optional `buffer:'linear-wide'` uses a fixed 384 KiB private arena for bounded quiet workloads; prior defaults and ABI remain unchanged. The public fractional ROI batch at 1024 pairs measured 790.72→118.86 µs quiet p50 in one matched Lab09 series, with 6/7 paired wins (JS copied 64.09, Rust copied 13.36 µs; different generic budgets). No active/cold/default or real application speed claim. [Contract, limits and both experiment series](docs/ROI-BULK.md).
  
 **Dev.7:** two further checked, opt-in WASM experiments: exact inline call depth and a guarded, proof-based bounded read-only reduction. No new syntax, no default/ABI change. In one matched quiet RMS4096 test the proved loop reached 7.17 µs p50 vs 5.95 µs for Rust private copy, retaining exact fuel and source errors. That is a narrow workload, not a language-wide win; active falls back, cold regresses, and two file-level series showed a noisier benefit. [Exact contract, limitations and full data](docs/WASM-PERFORMANCE.md).
@@ -10,7 +12,7 @@
 
 **Dev.5:** nominal tagged enum with unit/single primitive payload, statically exhaustive match and typed binding in AST/IR/WASM; try `node dist/src/cli.js wasm examples/enum-roi.mku`. Native enum graph rejected.
 
-**Dev.4:** dense fixed-length typed `f64_array` and an opt-in single-call WASM numeric bridge with checked private buffer copy. Try `node dist/src/cli.js wasm examples/f64-array-rms.mku`. Native rejects graphs with f64_array explicitly.
+**Dev.4:** dense fixed-length typed `f64_array` and an opt-in single-call WASM numeric bridge with checked private buffer copy. Try `node dist/src/cli.js wasm examples/f64-array-rms.mku`. At dev.4 native rejected array graphs; dev.9 provides the separate explicit typed bulk ABI. The default native int ABI still rejects f64_array graphs.
 
 **Dev.3:** nominal flat immutable structs, field access and typed constructors in AST/IR/WASM. Try `node dist/src/cli.js wasm examples/record-roi.mku`. Native rejects record graphs explicitly.
 
@@ -83,15 +85,17 @@ MELLOKU_NATIVE_OPTIMIZATION=s1 npm run melloku -- build-native examples/checked-
 ./demo-native-s1/program run 10
 ~~~
 
-AOT defaults to **stock**; S1 is a separate opt-in optimization with checked static integer proofs and exact fuel accounting. With a deadline or cancel flag, the polled path is used. Native selection is limited to int/bool/int_array computation and selected integer exports, not full-language strings/input. Untrusted hand-written IR/C is outside the contract.
+AOT defaults to **stock**; S1 is a separate opt-in optimization with checked static integer proofs and exact fuel accounting. With a deadline or cancel flag, the polled path is used. The default native int ABI accepts selected integer exports with int/bool/int_array and internal f64 computations. Dev.9 adds an explicit stock-only f64-array-v1 entry ABI, including safe binary64 file input/output for fixed arrays, not full-language strings/input or arbitrary FFI. New ABI usage and ownership/limits: [native bulk file contract](docs/native-bulk-lab11.md). Untrusted hand-written IR/C is outside the contract.
 
-Tested native targets: macOS ARM64 (darwin-arm64), x86-64 on Apple Silicon via Rosetta (darwin-x64), and real Debian Linux x86-64 (linux-x64). This does **not** certify physical Intel Mac hardware, older OS versions, all Linux distributions, Windows, Linux ARM64, 32-bit x86, or desktops built using another host API. Default target is the current Node architecture. On macOS an explicit other Mac architecture can be selected with MELLOKU_NATIVE_TARGET given an appropriate SDK. Linux uses system GCC and requires compatible runtime libraries. Cross-OS compilation is rejected. Built target.json includes target, mode, compiler argv/version, binary SHA256 and input hashes; it is not a signature.
+Tested native targets: macOS ARM64 (darwin-arm64), x86-64 on Apple Silicon via Rosetta (darwin-x64), and real Debian Linux x86-64 (linux-x64). This does **not** certify physical Intel Mac hardware, older OS versions, all Linux distributions, Windows, Linux ARM64, 32-bit x86, or desktops built using another host API. For the dev.9 bulk ABI specifically, only Linux x64 was executed. macOS build targets retain the existing target selection but are unverified for this ABI. Default target is the current Node architecture. On macOS an explicit other Mac architecture can be selected with MELLOKU_NATIVE_TARGET given an appropriate SDK. Linux uses system GCC and requires compatible runtime libraries. Cross-OS compilation is rejected. Built target.json includes target, mode, compiler argv/version, binary SHA256 and input hashes; it is not a signature.
 
 ## Backward compatibility
 
 The npm run vibe script remains a **local** alias. We do not install a global vibe command. Old .vibe files, VIBE_* environment aliases, WASM ABI v1 imports vibe and exports vibe_*, and existing metered packages remain supported. New MELLOKU_* aliases work too. Conflicting old/new environment values are errors, never silently preferred. Older, pre-metering artifacts are intentionally rejected.
 
 ## Performance
+
+Dev.9 full local file processing (read, decode, validation, private copy-in, checked compute, independent copy-out, atomic write and cleanup) was measured in two final paired series, not a microbenchmark. At 32768 ROI pairs, native 14.492/15.305 ms vs current WASM 28.771/28.231 ms, 9/10 paired wins (roughly 50%/46% lower). Audited exact-budget JS control also slower; direct copied JS comparative results mixed, Rust controls retain lower median p50. Active polling, cold process startup and noisy tails reported separately. [Both final series, scope and raw data](docs/native-bulk-lab11.md).
 
 Dev.8 typed array result enables complete per-record ROI batch output, not merely a reduction. Lab08 and Lab09 use independent matched series: [full geometry measurements, capacity cutoff, active/cold regressions, raw data](docs/ROI-BULK.md). The wide arena is strictly opt-in; its fixed 384 KiB per instance and host fallback above capacity are intentional. Existing JS/Rust geometry is still faster.
 
@@ -127,7 +131,7 @@ npm run smoke
 npm run smoke -- --native
 ~~~
 
-The published v0.2.0 RC contained 168 regression-test definitions. Dev.8 contains 265 regression-test definitions; fresh Linux x64 full dev.8 verification passed 262, with three existing platform/asset skips and zero failures. The release-specific version assertion was updated in source and compiled test; runtime/implementation is byte-identical to Lab09. Linux native stock/S1 and portable smoke, browser build/syntax and legacy WASM compatibility passed. Two original 3D asset checks are skipped when the omitted third-party asset pack is absent; the Mac-only cross-target test is additionally skipped on Linux. No fake assets or fake passes. See [release notes](RELEASE_NOTES.md) for precise scope; physical macOS/Windows and browser GPU were not rerun for this candidate.
+The published v0.2.0 RC contained 168 regression-test definitions. Dev.9 contains 272 regression-test definitions; fresh Linux x64 full dev.9 verification passed 269, with three existing platform/asset skips and zero failures. The release-specific version assertion was updated in source and compiled test; runtime/implementation is byte-identical to Lab11. Seven typed-native focused tests, portable and native stock/S1 smoke, browser build/syntax and legacy compatibility passed. Two original 3D asset checks are skipped when the omitted third-party asset pack is absent; the Mac-only cross-target test is additionally skipped on Linux. No fake assets or fake passes. See [release notes](RELEASE_NOTES.md) for precise scope; physical macOS/Windows and browser GPU were not rerun.
 
 An original asset-free Crystal Runner browser example can be built with npm run build:game after dev dependency installation. The tower defense rules/test modules are included as computation fixtures only: external models, full tower renderer, old app bundles, audio files, and website are excluded. There is no complete tower-defense app distribution.
 

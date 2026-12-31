@@ -1,6 +1,6 @@
 # Dev.8 — typed result and bounded private batch
 
-This is a branch-ready experimental host API, not a tagged release. No
+This describes dev.8’s WASM host API. Dev.9 adds a separate opt-in [native f64-array-v1 file ABI](native-bulk-lab11.md). Neither is a tagged release. Dev.8 made no
 syntax, default lowering, existing numeric ABI or native AOT type change.
 
 ## Call contract (Lab08)

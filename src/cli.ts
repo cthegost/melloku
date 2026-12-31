@@ -33,7 +33,7 @@ Commands:
   build-native <file> <export> <directory>  Experimental macOS arm64/x64 or Linux x64 AOT
   help          Show this help
 
-Shortcut: melloku <file> runs the program. New files: .mku; legacy .vibe remains supported.\nLocal commands: npm run melloku -- ... or npm run vibe -- ...\nWASM build option: MELLOKU_WASM_ARITHMETIC=inline|host (default inline).\nNative build options: MELLOKU_NATIVE_OPTIMIZATION=stock|s1 (default stock), MELLOKU_NATIVE_TARGET=darwin-arm64|darwin-x64|linux-x64 (default current host; no cross-OS builds).\nLegacy VIBE_* environment names remain accepted; conflicting aliases are rejected.`;
+Shortcut: melloku <file> runs the program. New files: .mku; legacy .vibe remains supported.\nLocal commands: npm run melloku -- ... or npm run vibe -- ...\nWASM build option: MELLOKU_WASM_ARITHMETIC=inline|host (default inline).\nNative build options: MELLOKU_NATIVE_OPTIMIZATION=stock|s1 (default stock), MELLOKU_NATIVE_TARGET=darwin-arm64|darwin-x64|linux-x64 (default current host; no cross-OS builds).\nNative typed bulk experiment: MELLOKU_NATIVE_ABI=f64-array-v1 (default int-v1; stock only).\nLegacy VIBE_* environment names remain accepted; conflicting aliases are rejected.`;
 type CheckDiagnostic = {
   code: DiagnosticCode | 'MK_INPUT' | 'MK_USAGE' | 'MK_INTERNAL';
   severity: 'error'; message: string; location: Location | null;

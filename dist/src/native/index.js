@@ -6,13 +6,13 @@ const diagnostics_1 = require("../compiler/diagnostics");
 const interval_1 = require("./interval");
 const limits_1 = require("../runtime/limits");
 function nativeBuildOptionsFromEnv(env) {
-    const option = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_NATIVE_OPTIMIZATION');
-    if (option === undefined)
-        return {};
-    const { name, value } = option;
-    if (value !== 'stock' && value !== 's1')
-        throw new RangeError(name + ' must be stock or s1');
-    return { optimization: value };
+    const option = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_NATIVE_OPTIMIZATION'), abi = (0, limits_1.readMellokuEnvironment)(env, 'VIBE_NATIVE_ABI');
+    const optimization = option?.value, entryABI = abi?.value;
+    if (optimization !== undefined && optimization !== 'stock' && optimization !== 's1')
+        throw new RangeError(option.name + ' must be stock or s1');
+    if (entryABI !== undefined && entryABI !== 'int-v1' && entryABI !== 'f64-array-v1')
+        throw new RangeError(abi.name + ' must be int-v1 or f64-array-v1');
+    return { ...(optimization === undefined ? {} : { optimization }), ...(entryABI === undefined ? {} : { entryABI }) };
 }
 const primitive = new Set(['int', 'bool', 'int_array', 'f64']);
 const floatBuiltins = { to_f64: 'v_f64_from_int', to_int: 'v_f64_to_int', sqrt: 'v_f64_sqrt', is_finite: 'v_f64_is_finite' };
@@ -21,6 +21,9 @@ const binaryMath = { '+': 'v_add', '-': 'v_sub', '*': 'v_mul', '/': 'v_div', '%'
 const comparisons = new Set(['<', '>', '<=', '>=', '==', '!=']);
 const nativeBuiltins = {
     int_array_new: 'v_array_new', int_array_length: 'v_array_length', int_array_get: 'v_array_get', int_array_set: 'v_array_set'
+};
+const bulkBuiltins = {
+    f64_array_new: 'v_f64_array_new', f64_array_length: 'v_f64_array_length', f64_array_get: 'v_f64_array_get', f64_array_set: 'v_f64_array_set'
 };
 const MAX_FUNCTIONS = 64, MAX_INSTRUCTIONS = 20_000, MAX_FUNCTION_INSTRUCTIONS = 2_048;
 const MAX_FRAME_VALUES = 256, MAX_C_BYTES = 4 * 1024 * 1024;
@@ -58,6 +61,14 @@ function emitNativeC(program, entryName, options = {}) {
     const optimization = options.optimization ?? 'stock';
     if (optimization !== 'stock' && optimization !== 's1')
         throw new RangeError('Invalid native optimization mode');
+    const entryABI = options.entryABI ?? 'int-v1';
+    if (entryABI !== 'int-v1' && entryABI !== 'f64-array-v1')
+        throw new RangeError('Invalid native entry ABI');
+    const bulk = entryABI === 'f64-array-v1';
+    if (bulk && optimization !== 'stock')
+        throw new RangeError('Native f64-array-v1 ABI supports stock lowering only');
+    const types = bulk ? new Set([...primitive, 'f64_array']) : primitive;
+    const isBuiltin = (name) => builtinNames.has(name) || (bulk && Object.hasOwn(bulkBuiltins, name));
     requireCondition(program.meteringVersion === 1, 'Rebuild unmetered VIBE IR');
     const byName = new Map();
     for (const [id, f] of program.functions.entries()) {
@@ -66,19 +77,23 @@ function emitNativeC(program, entryName, options = {}) {
     }
     const start = byName.get(entryName);
     if (!start)
-        throw new Error('AOT requires an exported int function with int arguments: ' + entryName);
+        throw new Error('AOT requires an exported ' + (bulk ? 'f64_array function with one f64_array argument: ' : 'int function with int arguments: ') + entryName);
     if ([start.f.result, ...start.f.params].some(t => t.startsWith('enum:')))
         unsupported(start.f.loc, 'enums are not supported by native AOT yet; use WASM');
-    if ([start.f.result, ...start.f.params].includes('f64_array'))
+    if (!bulk && [start.f.result, ...start.f.params].includes('f64_array'))
         unsupported(start.f.loc, 'f64_array is not supported by native AOT yet; use WASM');
     if ([start.f.result, ...start.f.params].some(t => t.startsWith('record:')))
         unsupported(start.f.loc, 'records are not supported by native AOT yet; use WASM');
-    if ([start.f.result, ...start.f.params].includes('f64'))
+    if (!bulk && [start.f.result, ...start.f.params].includes('f64'))
         unsupported(start.f.loc, 'the native public entry still requires int arguments and result; f64 is supported internally');
-    if (start.f.result !== 'int' || start.f.params.some(t => t !== 'int'))
+    if (bulk) {
+        if (start.f.result !== 'f64_array' || start.f.params.length !== 1 || start.f.params[0] !== 'f64_array')
+            unsupported(start.f.loc, 'f64-array-v1 requires exactly f64_array -> f64_array');
+    }
+    else if (start.f.result !== 'int' || start.f.params.some(t => t !== 'int'))
         unsupported(start.f.loc, 'AOT requires an exported int function with int arguments');
     const selected = new Map();
-    let instructions = 0, hasFloat = false;
+    let instructions = 0, hasFloat = bulk;
     function visit(item) {
         const { f } = item;
         if (selected.has(f.name))
@@ -94,13 +109,13 @@ function emitNativeC(program, entryName, options = {}) {
             limit(f.loc, 'too many locals');
         if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('enum:')))
             unsupported(f.loc, 'enums are not supported by native AOT yet; use WASM');
-        if ([...f.params, ...f.locals, f.result].includes('f64_array'))
+        if (!bulk && [...f.params, ...f.locals, f.result].includes('f64_array'))
             unsupported(f.loc, 'f64_array is not supported by native AOT yet; use WASM');
         if ([...f.params, ...f.locals, f.result].some(t => t.startsWith('record:')))
             unsupported(f.loc, 'records are not supported by native AOT yet; use WASM');
         if ([...f.params, ...f.locals, f.result].includes('f64'))
             hasFloat = true;
-        if (![...f.params, ...f.locals, f.result].every(t => primitive.has(t)))
+        if (![...f.params, ...f.locals, f.result].every(t => types.has(t)))
             unsupported(f.loc, 'string types are outside the numeric/bool/int_array subset');
         // Reject unsupported operations in the selected functions, including dead branches.
         for (const ins of f.code) {
@@ -110,20 +125,20 @@ function emitNativeC(program, entryName, options = {}) {
                 unsupported(ins.loc, 'records are not supported by native AOT yet; use WASM');
             if (ins.op === 'const' && ins.type === 'f64' || (ins.op === 'binary' || ins.op === 'unary') && (ins.operandType === 'f64' || ins.resultType === 'f64') || ins.op === 'call' && (ins.argumentTypes.includes('f64') || ins.resultType === 'f64'))
                 hasFloat = true;
-            if (ins.op === 'const' && !primitive.has(ins.type))
+            if (ins.op === 'const' && !types.has(ins.type))
                 unsupported(ins.loc, 'string literal');
-            if ((ins.op === 'binary' || ins.op === 'unary') && (!primitive.has(ins.operandType) || !primitive.has(ins.resultType) || ins.operandType === 'int_array'))
+            if ((ins.op === 'binary' || ins.op === 'unary') && (!types.has(ins.operandType) || !types.has(ins.resultType) || (ins.operandType === 'int_array' || ins.operandType === 'f64_array')))
                 unsupported(ins.loc, 'operator on ' + ins.operandType);
             if (ins.op === 'call') {
                 if ([...ins.argumentTypes, ins.resultType].some(t => t.startsWith('enum:')))
                     unsupported(ins.loc, 'enums are not supported by native AOT yet; use WASM');
-                if ([...ins.argumentTypes, ins.resultType].includes('f64_array'))
+                if (!bulk && [...ins.argumentTypes, ins.resultType].includes('f64_array'))
                     unsupported(ins.loc, 'f64_array is not supported by native AOT yet; use WASM');
                 if ([...ins.argumentTypes, ins.resultType].some(t => t.startsWith('record:')))
                     unsupported(ins.loc, 'records are not supported by native AOT yet; use WASM');
-                if (![...ins.argumentTypes, ins.resultType].every(t => primitive.has(t)))
+                if (![...ins.argumentTypes, ins.resultType].every(t => types.has(t)))
                     unsupported(ins.loc, 'string I/O or string operation');
-                if (builtinNames.has(ins.name)) {
+                if (isBuiltin(ins.name)) {
                     if (ins.name === 'print' && ins.argumentTypes[0] === 'f64')
                         unsupported(ins.loc, 'f64 print formatting is not supported by native AOT yet; use WASM or an explicit checked to_int');
                     if (ins.name === 'print' && ins.argumentTypes[0] !== 'int' && ins.argumentTypes[0] !== 'bool')
@@ -334,8 +349,8 @@ function emitNativeC(program, entryName, options = {}) {
                     requireCondition(base >= 0, 'Invalid IR call stack');
                     const tail = Array.from({ length: count }, (_, n) => ',' + s(base + n, v.argumentTypes[n])).join('');
                     const dest = s(base, v.resultType);
-                    if (builtinNames.has(v.name)) {
-                        const fn = v.name === 'print' ? (v.argumentTypes[0] === 'int' ? 'v_print_int' : 'v_print_bool') : floatBuiltins[v.name] ?? nativeBuiltins[v.name];
+                    if (isBuiltin(v.name)) {
+                        const fn = v.name === 'print' ? (v.argumentTypes[0] === 'int' ? 'v_print_int' : 'v_print_bool') : floatBuiltins[v.name] ?? nativeBuiltins[v.name] ?? (bulk ? bulkBuiltins[v.name] : undefined);
                         requireCondition(fn !== undefined, 'Invalid native builtin');
                         append(dest + '=' + fn + '(c' + tail + ',' + pos + ');');
                     }
@@ -358,13 +373,18 @@ function emitNativeC(program, entryName, options = {}) {
     const funcs = [...selected.values()].map(item => emit(item)), exitLoc = loc(start.f.loc);
     const rows = locations.map(l => '  {' + cString(l.file) + ', ' + l.line + ', ' + l.column + '}').join(',\n');
     const body = [
-        '/* Generated from trusted checked VIBE IR. */', '#include "runtime.h"', ...(hasFloat ? ['typedef union { vi i; double f; } VSlot;'] : []),
+        '/* Generated from trusted checked VIBE IR. */', bulk ? '#include "bulk-runtime.h"' : '#include "runtime.h"', ...(hasFloat ? ['typedef union { vi i; double f; } VSlot;'] : []),
         funcs.map(f => f.signature + ';').join('\n'), funcs.map(f => f.body).join('\n\n'),
         'static const struct { const char *file; unsigned line,column; } positions[]={\n' + rows + '\n};',
-        '#define VIBE_ARGUMENT_COUNT ' + start.f.params.length,
-        '#define VIBE_EXIT_LOCATION ' + exitLoc,
-        'static vi vibe_entry(VCtx *c, const vi *args) {return ' + ident(start.id) + '(c' + start.f.params.map((_, n) => ',args[' + n + ']').join('') + ');}',
-        '#include "runner.h"', ''
+        ...(bulk ? ['#define MELLOKU_BULK_ABI_V1 1',
+            '#define VIBE_EXIT_LOCATION ' + exitLoc,
+            'static vi vibe_bulk_entry(VCtx *c, vi input) {return ' + ident(start.id) + '(c,input);}',
+            '#include "bulk-runner.h"', ''] : [
+            '#define VIBE_ARGUMENT_COUNT ' + start.f.params.length,
+            '#define VIBE_EXIT_LOCATION ' + exitLoc,
+            'static vi vibe_entry(VCtx *c, const vi *args) {return ' + ident(start.id) + '(c' + start.f.params.map((_, n) => ',args[' + n + ']').join('') + ');}',
+            '#include "runner.h"', ''
+        ])
     ].join('\n');
     if (Buffer.byteLength(body) > MAX_C_BYTES)
         limit(start.f.loc, 'generated C is too large');

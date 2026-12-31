@@ -2,6 +2,8 @@
 
 Melloku — небольшой типизированный язык с проверяемыми целыми, явными лимитами и несколькими способами исполнения. Это локальный кандидат поверх опубликованной v0.2.0, не стабильный релиз и не универсальная песочница. [Скачать](https://github.com/cthegost/melloku/releases/tag/v0.2.0). Основной [README](README.md) написан на английском, подробная [спецификация](SPEC.md) — на русском.
 
+**dev.9:** реальный C17 native typed bulk ABI, только opt-in MELLOKU_NATIVE_ABI=f64-array-v1 (stock only), ровно f64_array → f64_array, приватные checked копии и bounded binary64 file runner с атомарным новым output. Linux x64 проверен; macOS target path существующий, этот ABI там не проверен; Windows не поддержан. При 4096 ROI native 1.212/0.754 против текущего WASM 2.559/1.570 мс (9/10), две matched full-file серии. Rust median быстрее, direct JS смешан, нет общей победы над языками. [Контракт, запуск и измерения](docs/native-bulk-lab11.md). Старые ABI и default неизменны.
+
 **dev.8:** хост-метод `callF64ArrayResult(name,input):Float64Array` с приватной копией входа и результата и точными лимитами; opt-in `buffer:'linear-wide'`, фиксированные 384 КиБ на WASM-экземпляр. ROI1024 в отдельной quiet серии: 790.72→118.86 мкс p50 (6/7 парных побед); JS copy 64.09, Rust copy 13.36 мкс все ещё быстрее. Active, cold и замена рабочих приложений ради скорости не подтверждены. [Полный контракт и измерения](docs/ROI-BULK.md). По умолчанию ничего не меняется.
 
 **dev.7:** exact inline depth и доказуемая bounded read-only loop специализация, только opt-in. В matched quiet RMS4096 Melloku 7.17 мкс p50, Rust private-copy 5.95 мкс (разные общие execution budgets), не победа над Rust в целом. Две сквозные PCM16 серии: −32.85% и −18.82% quiet p50, 10/14 парных worker wins; шумные p95, активный fallback и cold не рекомендуем как ускорение. [Детальный контракт и сырые данные](docs/WASM-PERFORMANCE.md).
@@ -41,6 +43,6 @@ npm ci, npm run build, npm test, npm run smoke. Версии зависимос�
 
 **dev.3:** номинальный неизменяемый struct с полями int/f64/bool/string, конструктором и field access, AST/IR/WASM. Native record пока выдаёт понятную ошибку, числовой ABI прежний. Пример: `node dist/src/cli.js wasm examples/record-roi.mku`.
 
-**dev.4:** плотный fixed-length f64_array, проверяемые get/set и `callF64Array` для одного вызова над приватной копией Float64Array. Native f64_array пока явно отклоняется. Пример: `node dist/src/cli.js wasm examples/f64-array-rms.mku`.
+**dev.4:** плотный fixed-length f64_array, проверяемые get/set и `callF64Array` для одного вызова над приватной копией Float64Array. В default native int ABI f64_array по-прежнему явно отклоняется; dev.9 предоставляет отдельный opt-in typed bulk ABI. Пример: `node dist/src/cli.js wasm examples/f64-array-rms.mku`.
 
 **dev.5:** tagged enum с unit/primitive-payload вариантами, исчерпывающий match с типизированным binding. Можно честно описать собственные Option/Result, generic-типы пока не готовы. AST/IR/WASM; native enum unsupported. Пример: `node dist/src/cli.js wasm examples/enum-roi.mku`.

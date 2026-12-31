@@ -27,7 +27,7 @@ function temp(t:TestContext):string {const root=mkdtempSync(join(tmpdir(),'mello
 test('Melloku package uses same local CLI as legacy VIBE, with unchanged lock and old inputs',()=>{
   const pkg=JSON.parse(readFileSync('package.json','utf8')) as {name:string;private:boolean;version:string;scripts:Record<string,string>};
   const lock=JSON.parse(readFileSync('package-lock.json','utf8')) as {name:string;version:string;packages:Record<string,{name:string}>};
-  assert.equal(pkg.name,'melloku');assert.equal(pkg.private,true);assert.equal(pkg.version,'0.2.1-dev.8');
+  assert.equal(pkg.name,'melloku');assert.equal(pkg.private,true);assert.equal(pkg.version,'0.2.1-dev.9');
   assert.equal(pkg.scripts.melloku,'node dist/src/cli.js');assert.equal(pkg.scripts.vibe,pkg.scripts.melloku);
   assert.equal(lock.name,pkg.name);assert.equal(lock.packages['']?.name,pkg.name);assert.equal(lock.version,pkg.version);
   assert.match(ok(run([cli,'help'])),/Melloku[\s\S]*Usage: melloku/);
