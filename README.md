@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.20: native project workflow and atomic output.** A validated manifest can build a standalone executable, test its exact result alongside AST/WASM, and publish a new UTF-8 report only after the guest completes successfully. [Try the multi-module native project](docs/native-project-output.md). Older ABI and portable defaults are unchanged.
+
 **Dev.19: native indexed collections.** The opt-in `cli-collections-v1` ABI implements existing nominal record vectors and insertion-order AVL maps, with exact capacity budgets and checked mutable aliases. [Indexed multi-module frame report](docs/native-cli-collections.md). No default or previous ABI changes.
 
 **Dev.18: native nominal data.** The opt-in `cli-data-v1` ABI implements immutable nested records, payload-carrying enums and exhaustive match on the existing stream runtime. [Runnable multi-module frame audit](docs/native-cli-data.md). No old ABI/default changes.

@@ -6,12 +6,12 @@ import { prove } from './interval';
 import { readMellokuEnvironment } from '../runtime/limits';
 
 type Item = { f:IRFunction; id:number };
-export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1'; entryABI?: 'int-v1' | 'f64-array-v1' | 'cli-text-v1' | 'cli-text-v2' | 'cli-stream-v1' | 'cli-data-v1' | 'cli-collections-v1' }>;
+export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1'; entryABI?: 'int-v1' | 'f64-array-v1' | 'cli-text-v1' | 'cli-text-v2' | 'cli-stream-v1' | 'cli-data-v1' | 'cli-collections-v1' | 'cli-output-v1' }>;
 export function nativeBuildOptionsFromEnv(env:Readonly<Record<string,string|undefined>>):NativeBuildOptions {
   const option=readMellokuEnvironment(env,'VIBE_NATIVE_OPTIMIZATION'),abi=readMellokuEnvironment(env,'VIBE_NATIVE_ABI');
   const optimization=option?.value,entryABI=abi?.value;
   if(optimization!==undefined&&optimization!=='stock'&&optimization!=='s1')throw new RangeError(option!.name+' must be stock or s1');
-  if(entryABI!==undefined&&entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1'&&entryABI!=='cli-collections-v1')throw new RangeError(abi!.name+' must be int-v1 or f64-array-v1 or cli-text-v1 or cli-text-v2 or cli-stream-v1 or cli-data-v1 or cli-collections-v1');
+  if(entryABI!==undefined&&entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1'&&entryABI!=='cli-collections-v1'&&entryABI!=='cli-output-v1')throw new RangeError(abi!.name+' must be int-v1 or f64-array-v1 or cli-text-v1 or cli-text-v2 or cli-stream-v1 or cli-data-v1 or cli-collections-v1 or cli-output-v1');
   return {...(optimization===undefined?{}:{optimization}),...(entryABI===undefined?{}:{entryABI})};
 }
 type EmitFlavor = Readonly<{suffix?:string;calleeSuffix?:string;quiet?:boolean;proofs?:ReadonlySet<number>}>;
@@ -64,8 +64,8 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   const optimization=options.optimization??'stock';
   if(optimization!=='stock'&&optimization!=='s1')throw new RangeError('Invalid native optimization mode');
   const entryABI=options.entryABI??'int-v1';
-  if(entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1'&&entryABI!=='cli-collections-v1')throw new RangeError('Invalid native entry ABI');
-  const bulk=entryABI==='f64-array-v1', collections=entryABI==='cli-collections-v1', data=entryABI==='cli-data-v1'||collections, stream=entryABI==='cli-stream-v1'||data, textV2=entryABI==='cli-text-v2'||stream, text=entryABI==='cli-text-v1'||textV2;
+  if(entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1'&&entryABI!=='cli-collections-v1'&&entryABI!=='cli-output-v1')throw new RangeError('Invalid native entry ABI');
+  const bulk=entryABI==='f64-array-v1', fileOutput=entryABI==='cli-output-v1', collections=entryABI==='cli-collections-v1'||fileOutput, data=entryABI==='cli-data-v1'||collections, stream=entryABI==='cli-stream-v1'||data, textV2=entryABI==='cli-text-v2'||stream, text=entryABI==='cli-text-v1'||textV2;
   if(text&&optimization!=='stock')throw new RangeError('Native '+entryABI+' ABI supports stock lowering only');
   if(bulk&&optimization!=='stock')throw new RangeError('Native f64-array-v1 ABI supports stock lowering only');
   const types=bulk?new Set<VibeType>([...primitive,'f64_array']):text?new Set<VibeType>([...primitive,'string']):primitive;
@@ -355,7 +355,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
             requireCondition(names.includes(suffix),'Invalid checked IR collection builtin');
             append(dest+'=v5_'+kind+'_'+suffix+'(c,'+id+(ctor&&kind==='vec'&&!count?',0':tail)+','+pos+');');
           }else if(isBuiltin(v.name)){
-            const fn=v.name==='print'?(v.argumentTypes[0]==='int'?'v_print_int':v.argumentTypes[0]==='string'?(textV2?'v2_print':'v_text_print'):'v_print_bool'):textV2&&v.name==='to_string'&&v.argumentTypes[0]==='bool'?'v2_to_bool_string':floatBuiltins[v.name]??nativeBuiltins[v.name]??(bulk?bulkBuiltins[v.name]:text?textCalls[v.name]:undefined);
+            const fn=v.name==='print'?(fileOutput?(v.argumentTypes[0]==='int'?'v6_print_int':v.argumentTypes[0]==='string'?'v6_print_string':'v6_print_bool'):v.argumentTypes[0]==='int'?'v_print_int':v.argumentTypes[0]==='string'?(textV2?'v2_print':'v_text_print'):'v_print_bool'):textV2&&v.name==='to_string'&&v.argumentTypes[0]==='bool'?'v2_to_bool_string':floatBuiltins[v.name]??nativeBuiltins[v.name]??(bulk?bulkBuiltins[v.name]:text?textCalls[v.name]:undefined);
             requireCondition(fn!==undefined,'Invalid native builtin');append(dest+'='+fn+'(c'+tail+','+pos+');');
           }else{
             const callee=selected.get(v.name);requireCondition(callee!==undefined,'Missing native callee');
@@ -374,7 +374,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     'static const VText v_literals[]={',
     ...([...literals.keys()].map(value=>'  {'+cString(value)+', '+Buffer.byteLength(value)+', '+value.length+', '+Array.from(value).length+'},')),
     ...(literals.size===0?['  {"", 0, 0, 0},']:[]),
-    '};','#define V_TEXT_LITERAL_COUNT '+literals.size,'#include "text-ops.h"',...(textV2?['#include "text-v2-ops.h"']:[]),...(stream?['#include "stream-ops.h"']:[]),...(data?['#include "data-types.h"','static const V4Desc v4_descriptors[]={',...dataRows,...(dataRows.length?[]:['  {0, 0, {0}},']),'};','#define V4_DESCRIPTOR_COUNT '+dataRows.length,'#include "data-ops.h"']:[]),...(collections?['#include "collections-types.h"','#include "collections-vec.h"','#include "collections-map.h"']:[])
+    '};','#define V_TEXT_LITERAL_COUNT '+literals.size,'#include "text-ops.h"',...(textV2?['#include "text-v2-ops.h"']:[]),...(stream?['#include "stream-ops.h"']:[]),...(data?['#include "data-types.h"','static const V4Desc v4_descriptors[]={',...dataRows,...(dataRows.length?[]:['  {0, 0, {0}},']),'};','#define V4_DESCRIPTOR_COUNT '+dataRows.length,'#include "data-ops.h"']:[]),...(collections?['#include "collections-types.h"','#include "collections-vec.h"','#include "collections-map.h"']:[]),...(fileOutput?['#include "output-types.h"','#include "output-ops.h"']:[])
   ]:[];
   const body=[
     '/* Generated from trusted checked VIBE IR. */',bulk?'#include "bulk-runtime.h"':text?'#include "text-runtime.h"':'#include "runtime.h"',...textTable,...(hasFloat&&!data?['typedef union { vi i; double f; } VSlot;']:[]),
@@ -386,7 +386,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       '#include "bulk-runner.h"','']:text?[
       '#define VIBE_EXIT_LOCATION '+exitLoc,
       'static vi vibe_text_entry(VCtx *c) {return '+ident(start.id)+'(c);}',
-      collections?'#include "collections-runner.h"':data?'#include "data-runner.h"':stream?'#include "stream-runner.h"':textV2?'#include "text-v2-runner.h"':'#include "text-runner.h"','']:[
+      fileOutput?'#include "output-runner.h"':collections?'#include "collections-runner.h"':data?'#include "data-runner.h"':stream?'#include "stream-runner.h"':textV2?'#include "text-v2-runner.h"':'#include "text-runner.h"','']:[
       '#define VIBE_ARGUMENT_COUNT '+start.f.params.length,
       '#define VIBE_EXIT_LOCATION '+exitLoc,
       'static vi vibe_entry(VCtx *c, const vi *args) {return '+ident(start.id)+'(c'+start.f.params.map((_,n)=>',args['+n+']').join('')+');}',

@@ -1,3 +1,7 @@
+# dev.20: native projects and atomic output
+
+- Manifest project build-native and test-native use the separately versioned cli-output-v1 ABI. Explicit --output-file grants bounded staged UTF-8 publication only on success, without replacing an existing target. [Workflow, limits and readiness plan](docs/native-project-output.md).
+
 # dev.19: native record collections
 
 - Separate cli-collections-v1 ABI extends native data/stream with checked mutable vec<Record> and map<Record>, exact growth and entry budget, deterministic insertion-order AVL indexing and UTF-16 lexical keys. [Example, contract and remaining gaps](docs/native-cli-collections.md).

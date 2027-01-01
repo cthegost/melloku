@@ -15,32 +15,32 @@
       "sha256": "fddf8a550f412818904f65e209a28ad1b0b92c7d693f1b94bcdb5ef9c3596e93"
     },
     "README.md": {
-      "bytes": 18826,
-      "sha256": "cb908bd0cb15493019f97e5d686e22ccf87e3638895340912dcf47911bb11590"
+      "bytes": 19173,
+      "sha256": "71199e73b74bea8eed9af2ec250c3af36668a166fadc564d96ac6fb353aa8a6e"
     },
     "README.ru.md": {
-      "bytes": 13650,
-      "sha256": "0301bf1b277ae39ef52524e124c6b883f3a1e1a25fbb4047a85bdc0a43868b4c"
+      "bytes": 14141,
+      "sha256": "e7fd2d975f282c99a5e1a305c0b62c2e8abba18040ec3037dd5fec220d886a47"
     },
     "RELEASE-STATUS.md": {
       "bytes": 1355,
-      "sha256": "720acb39b240db04e007b6263671e730e4cb97c8286f783ec4a291a3eded2fa4"
+      "sha256": "24ea77cbaf1f17bab6eb716b1589b3d71abd2b62f713959aa60d34ecf268a5bf"
     },
     "RELEASE_NOTES.md": {
-      "bytes": 14768,
-      "sha256": "1c15d413a8d297b164bd1d80a1990c045f80d49830beb68aeaf911f0da3f3d14"
+      "bytes": 15098,
+      "sha256": "8d7636e35cc28e09dbd86871067519a8c6bf337043ddb5217318d8d3478d3be7"
     },
     "ROADMAP.md": {
-      "bytes": 7542,
-      "sha256": "e65731d4f9e0dede224c5c3fd9aad2670deda15b218e41cf2bbc7ca9a46281cc"
+      "bytes": 7946,
+      "sha256": "53035007cbc2317e3326347dedd4e862992ba4fbab33766bf9be50ff6b014ef3"
     },
     "SECURITY.md": {
       "bytes": 3624,
       "sha256": "3d1eba59f0a9e7aebe857fd41ed7ebee3fa83c5b3d9fa17ff3d02d8aecc25627"
     },
     "SPEC.md": {
-      "bytes": 89755,
-      "sha256": "cbbaa5ac0d657c702f53b1331c315ce490a6a9ea5b02d604809eb83d06ae61d7"
+      "bytes": 90162,
+      "sha256": "eadf0ee1afe5683f8ba1710247bd36aa2508f781666557eb624fa5134b0d68ae"
     },
     "THIRD_PARTY_NOTICES.md": {
       "bytes": 4247,
@@ -386,6 +386,22 @@
       "bytes": 8946,
       "sha256": "7dd4be29b1431bcd103c7588ef03dc4a04950f4fb5cfffe3c3b9bd8b333c583a"
     },
+    "benchmarks/native-cli-output-buffer-linux-result.json": {
+      "bytes": 5453,
+      "sha256": "fcf859e769d9d891e543fbf7bfd80a410123df8bdbed5b5a37c7499f4524ff25"
+    },
+    "benchmarks/native-cli-output-buffer.py": {
+      "bytes": 8246,
+      "sha256": "d76bc1e7d53bb41cd647ff1ab811076ffc9aa875f8f930980ee53f8e229821d5"
+    },
+    "benchmarks/native-cli-project-output-linux-result.json": {
+      "bytes": 5697,
+      "sha256": "0abfd79f802a8645647199d7a0cd3d199f6fa77b4f0ae4f3571184a77ff7e015"
+    },
+    "benchmarks/native-cli-project-output.py": {
+      "bytes": 9956,
+      "sha256": "e71b039abd80959713110091f0f139ce445a1c9ae9e4018b75c8e90efbca6e08"
+    },
     "benchmarks/native-cli-stream-arena-linux-result.json": {
       "bytes": 4781,
       "sha256": "75d0081dfeeac6bbf5a0728a2be94b69119558c645705cb33bb1efbbcca55bd0"
@@ -715,8 +731,8 @@
       "sha256": "4df614fd56217833b6f82212a57f564b7b7d154b65a76d11b09b1bc0fdb3adee"
     },
     "dist/src/cli.js": {
-      "bytes": 7854,
-      "sha256": "f96761b7f4e9ef9a3fddaa8dc591fb3dcab0cd5bbc9b45e6b87a44027d17d17b"
+      "bytes": 7969,
+      "sha256": "ad5415c9863dd53b57715b644e1722e0f9a65f9f24df4acf78f5e6ceda26fc79"
     },
     "dist/src/compiler/check.js": {
       "bytes": 20319,
@@ -743,24 +759,24 @@
       "sha256": "816a3136a28468c4b8b875bb50578e6f6b7a1505d103c9e69b42311800891f5d"
     },
     "dist/src/native/index.js": {
-      "bytes": 40718,
-      "sha256": "fbd5590ce621dc29ef767446cae5c85576b1647620ac5baf2ee7b9c56f193d7d"
+      "bytes": 41116,
+      "sha256": "8efd1683ec3f7e28338c37ae52beeed13cbdcce26d73b2a0184608ac876b35ac"
     },
     "dist/src/native/interval.js": {
       "bytes": 11890,
       "sha256": "9708f992f92f832ac7dd9d014ca901e762dcdead949cbccc40f6942a99c21bac"
     },
     "dist/src/native/package.js": {
-      "bytes": 10937,
-      "sha256": "481677d0955d03cf269df3c32ae1f8227635febdfdb62544bf59cc8dfb9ebfc2"
+      "bytes": 11223,
+      "sha256": "715da9bd23b7aff4d9920dfb7132046fb1bdf28ef1370b8ffafd26a4452b1f47"
     },
     "dist/src/output.js": {
       "bytes": 6558,
       "sha256": "384b570fdd962adfb256babd79cf1020cfbede0a481d756817071b7876120d3f"
     },
     "dist/src/project-cli.js": {
-      "bytes": 3392,
-      "sha256": "86f6b0df8718843be45102c6174c492f78419530910a52becf8b4ce9cf44589f"
+      "bytes": 7514,
+      "sha256": "ad7c73531d4133221c3347507ca6c633fe4b1b091c2c6eb058cd4a9978ac2720"
     },
     "dist/src/project.js": {
       "bytes": 6010,
@@ -912,7 +928,7 @@
     },
     "dist/test/melloku-migration.test.js": {
       "bytes": 15399,
-      "sha256": "2f9f5507507947ea3398ab27db7ef92b3b1bc8a335510e3f75aef3bfcaedeff4"
+      "sha256": "56af4d19ac49ecdd0395543ea9709ae2dc18059493f8518a3c9e485ac94bb523"
     },
     "dist/test/modules.test.js": {
       "bytes": 5884,
@@ -929,6 +945,10 @@
     "dist/test/native-cli-data.test.js": {
       "bytes": 15628,
       "sha256": "1595c65699070614b91f785249e0d2a4b283d5e38af09659a23a403f0f6c529e"
+    },
+    "dist/test/native-cli-output.test.js": {
+      "bytes": 14487,
+      "sha256": "acb18041c3077572e79b08d1b088ecfbdf16a5f9d4c4ac4b9d129dc584f68d15"
     },
     "dist/test/native-cli-stream.test.js": {
       "bytes": 13359,
@@ -961,6 +981,10 @@
     "dist/test/native.test.js": {
       "bytes": 21830,
       "sha256": "d258e57f34a42d7562eb81780971a92b15e1d5fd2982dc1bdb0a98286b0c735e"
+    },
+    "dist/test/project-native.test.js": {
+      "bytes": 7063,
+      "sha256": "5034a5042d0618b1697b866b806e69d85a670b2402b3ba8ce95e2a83e2ea31d3"
     },
     "dist/test/project.test.js": {
       "bytes": 11856,
@@ -1102,6 +1126,10 @@
       "bytes": 5026,
       "sha256": "412e45ff68d160ab7dfb6a4e3f7031b14056b8f608d2534e9592bcdc4128b606"
     },
+    "docs/native-project-output.md": {
+      "bytes": 13493,
+      "sha256": "dd8a9da7bcd903eff98682ef382579f2625512273398280f15011f06765f0c4a"
+    },
     "docs/performance-lab09.md": {
       "bytes": 8116,
       "sha256": "7be9f925bed9731f762fc64645bb91256cc89ec8b613c6febd5bc7138bcd883a"
@@ -1238,6 +1266,18 @@
       "bytes": 507,
       "sha256": "696ec1d7414e123e441949304e5a358db2eae1a9c05c4526a40d479af3abbe50"
     },
+    "examples/native-project-report/main.mku": {
+      "bytes": 1675,
+      "sha256": "dcffb2642d67424b07905b04db7a30da3ccdd5fc5dc62eb8c3e461e24db1bccc"
+    },
+    "examples/native-project-report/melloku.json": {
+      "bytes": 863,
+      "sha256": "f7d379026bbc05f7211e386992c61a08bb043d4a23276f568da60c2a489b851a"
+    },
+    "examples/native-project-report/model.mku": {
+      "bytes": 507,
+      "sha256": "696ec1d7414e123e441949304e5a358db2eae1a9c05c4526a40d479af3abbe50"
+    },
     "examples/options-frame-report/expected.txt": {
       "bytes": 58,
       "sha256": "e4c5deb96a9ab7e8ba2c28f715256e824d204d34e293711cb140b7e0cf646044"
@@ -1340,11 +1380,11 @@
     },
     "package-lock.json": {
       "bytes": 13379,
-      "sha256": "fbd8a3360ac0a43affdb342e84d491f6de17ccda05e99a197b578442c8fb197b"
+      "sha256": "555f6b7931987e660b87e64147eb93c1f92f2f9ade806be5fab2bd2ff2d35838"
     },
     "package.json": {
       "bytes": 1700,
-      "sha256": "c3bd6155f42056ac74b9b2df88ba9abec319e33edd69d9ce30f2f9e594b42a00"
+      "sha256": "524a6148ffa52ea3c3d3daaf24946c0febcc8d2b47f7cad01fc008fa7393a9dc"
     },
     "scripts/build-crystal-runner.cjs": {
       "bytes": 1383,
@@ -1357,6 +1397,10 @@
     "scripts/check-native-data.py": {
       "bytes": 5886,
       "sha256": "2e8d7063375a247864269ad9b9304630013f81dc225c652ab5b830727fca4d96"
+    },
+    "scripts/check-native-output.py": {
+      "bytes": 4000,
+      "sha256": "5b8d589b43a3dd59ab016769e6c9079f2b82d6e8f1a419b2fd5a71b3fd21a5cc"
     },
     "scripts/check-native-stream-fds.py": {
       "bytes": 3206,
@@ -1375,8 +1419,8 @@
       "sha256": "3887a738ba756805dcb8aabd09b5e1199d2085f9f8c5ed481536fd7a78a0b9bc"
     },
     "src/cli.ts": {
-      "bytes": 6958,
-      "sha256": "290898b39898ec43266089c23ecf5333aae65aaf6558719e9a33638a2d235ae9"
+      "bytes": 7073,
+      "sha256": "ad81c8beabecc28096b4bb6819017630c4b8fcf884259adc54a8b1bfe3510d3c"
     },
     "src/compiler/check.ts": {
       "bytes": 15973,
@@ -1403,24 +1447,24 @@
       "sha256": "6122833d1e2ad8bd0f55998711fef57a85ef597755d3fb928e95777406c6a59c"
     },
     "src/native/index.ts": {
-      "bytes": 33317,
-      "sha256": "6972f37b99b331ace04acfe1464f8129cd5f665200cff60b390a2f4701c5019b"
+      "bytes": 33693,
+      "sha256": "07ce473e54e3dbbaff9dccb6c598a32575fbe171918aa732c065e3136d99d840"
     },
     "src/native/interval.ts": {
       "bytes": 9801,
       "sha256": "e812508b6a98cc14ab0f3c7b0226a49f7e8021fa3357bdb7fff1087d3062c560"
     },
     "src/native/package.ts": {
-      "bytes": 9812,
-      "sha256": "8e4fc7aa8765589bd52880564cf86ee66430fd11294c5d0500dac27b22fb9df5"
+      "bytes": 10079,
+      "sha256": "bfb3694b2e77a0d67e9552746e4b58a30668f7471b779643c49aa031ad65a9b7"
     },
     "src/output.ts": {
       "bytes": 5314,
       "sha256": "8f28ce2bbe0929453813a5c5e321b53b17a8e56d3ce8ddda47d1384b5b1a513b"
     },
     "src/project-cli.ts": {
-      "bytes": 2836,
-      "sha256": "a4a3cb2d65adf05258d5720b7844b6f409cda39e01e48eae104a29b077100a20"
+      "bytes": 6149,
+      "sha256": "e1e722355697aab4b11793ac5c063e8996de98a3de9333baf9a4766178417c97"
     },
     "src/project.ts": {
       "bytes": 5349,
@@ -1550,6 +1594,18 @@
       "bytes": 737,
       "sha256": "aae66e7820c723e1b08b1373725982309c5e660fadde454d82d572e10803dc78"
     },
+    "support/native/output-ops.h": {
+      "bytes": 6997,
+      "sha256": "f8330b7a45733438c9024206672097f04135849af73afd52f862ff11a39876a9"
+    },
+    "support/native/output-runner.h": {
+      "bytes": 4583,
+      "sha256": "5127e664ffc669d8c2c65314d6b6b0a1925f14f2970ee22d10ff1b5fbc543d3d"
+    },
+    "support/native/output-types.h": {
+      "bytes": 716,
+      "sha256": "22a7a187a0f6106175cf3b2f162939f6a5ecb5e32097273641cb79d6265feeab"
+    },
     "support/native/runner.h": {
       "bytes": 4388,
       "sha256": "5caadea9d7285a5a31de57668d5c6c7a84dd19d9fab583b4ca56e3cd60814603"
@@ -1650,6 +1706,22 @@
       "bytes": 4028,
       "sha256": "88d2b7b2141c18c1d7d934fc91e66a660809101574759bbcdef0a0a39332f0c9"
     },
+    "test/fixtures/native-output-allocation-audit.c": {
+      "bytes": 1447,
+      "sha256": "bf9d3f792adf60f332446b99e420e02ee88055d2ce78fa00178973666e26bf91"
+    },
+    "test/fixtures/native-output-audit.c": {
+      "bytes": 2810,
+      "sha256": "2577a5be18d535265aa417c58f1ab03d32e8452d73ca20cfc661d071ada464e1"
+    },
+    "test/fixtures/native-output-direct.c": {
+      "bytes": 1312,
+      "sha256": "c98510c5b4a3f85571cad44852b8bda5212424d906e588d51c92591bb6609b02"
+    },
+    "test/fixtures/native-output-fault.c": {
+      "bytes": 1703,
+      "sha256": "d77866567a3064a49fc6a9a76fc4cb36bf2c91a07233ddab35263b885105fc85"
+    },
     "test/fixtures/native-stream-fd-audit.c": {
       "bytes": 1082,
       "sha256": "7afce67e4ab61c3d0f83703a831e13d77caf543a3039a0281c08609d7a894571"
@@ -1688,7 +1760,7 @@
     },
     "test/melloku-migration.test.ts": {
       "bytes": 12542,
-      "sha256": "7330c17a5eab0403b00c44e32d570338c4ee88424088b7123efc55e9ecb7f411"
+      "sha256": "ffb61e521613b4e8840721585b4a913cca37fda011a873d14aa731c5359c102e"
     },
     "test/modules.test.ts": {
       "bytes": 4339,
@@ -1705,6 +1777,10 @@
     "test/native-cli-data.test.ts": {
       "bytes": 13378,
       "sha256": "f14039e75899990168c24f948074e90830f6dfb6a6e570aa1e7212a9729042cb"
+    },
+    "test/native-cli-output.test.ts": {
+      "bytes": 11607,
+      "sha256": "bcc9365c874e3bd3f02fd41bf64365933473e9e7493badbf50ec818fa9d7a228"
     },
     "test/native-cli-stream.test.ts": {
       "bytes": 10989,
@@ -1737,6 +1813,10 @@
     "test/native.test.ts": {
       "bytes": 18795,
       "sha256": "a5882eee1112b9c30725f4af1942dc12a8ac169149c6e5e1b4c4cbeb2abd6e8f"
+    },
+    "test/project-native.test.ts": {
+      "bytes": 5189,
+      "sha256": "9bd91e4f7859279a98060eba68db03d4f3fdca9f7b878a223e6ebd332d3edc08"
     },
     "test/project.test.ts": {
       "bytes": 8717,

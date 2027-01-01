@@ -1,4 +1,6 @@
-# Melloku: 0.2.1-dev.19 (нативные типизированные коллекции)
+# Melloku: 0.2.1-dev.20 (нативные проекты и атомарный вывод)
+
+ABI `cli-output-v1` добавляет явный host-only `--output-file` с буферизацией и атомарной публикацией нового файла без overwrite; project build-native/test-native используют проверенный manifest. Старый `--output` в native остаётся byte budget. [Точный контракт](docs/native-project-output.md).
 
 ABI `cli-collections-v1` реализует существующие vec<Record> и map<Record>, проверяемые номинальные типы, точные логические бюджеты и устойчивые ссылки. Старые ABI/AST/WASM не изменены. [Контракт и ограничения](docs/native-cli-collections.md).
 

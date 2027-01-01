@@ -1,0 +1,50 @@
+import "model.mku";
+
+// The indexed map associates a clip with its stable vector slot.
+// The vector stores immutable aggregates; replacement preserves first-seen order.
+struct Slot { index:int; }
+struct Clip { name:string; frames:int; slow:int; total:int; peak:int; }
+
+fn add_frame(index:map<Slot>, groups:vec<Clip>, frame:Frame):int {
+  let slow=0;
+  if(frame.duration>16){slow=1;}
+  if(map::has(index,frame.name)){
+    let slot=map::get(index,frame.name).index;
+    let clip=vec::get(groups,slot);
+    let peak=clip.peak;
+    if(frame.duration>peak){peak=frame.duration;}
+    vec::set(groups,slot,Clip(clip.name,clip.frames+1,clip.slow+slow,clip.total+frame.duration,peak));
+  } else {
+    let slot=vec::len(groups);
+    map::set(index,frame.name,Slot(slot));
+    vec::push(groups,Clip(frame.name,1,slow,frame.duration,frame.duration));
+  }
+  return 0;
+}
+
+fn main():int {
+  let index=map::new<Slot>();
+  let groups=vec::new<Clip>();
+  let bad=0;
+  print("collection frame audit");
+  while(io::has_line()){
+    match(parse_row(read_line())){
+      Row.Valid(frame){add_frame(index,groups,frame);}
+      Row.Invalid(){bad=bad+1;}
+    }
+  }
+  let i=0;
+  let n=vec::len(groups);
+  if(map::len(index)!=n){return 1;}
+  while(i<n){
+    // Exercise both stable map traversal and indexed vector retrieval.
+    let key=map::key_at(index,i);
+    let slot=map::get_at(index,i).index;
+    let clip=vec::get(groups,slot);
+    if(key!=clip.name || slot!=i){return 2;}
+    print(clip.name+"\t"+to_string(clip.frames)+"\t"+to_string(clip.slow)+"\t"+to_string(clip.total)+"\t"+to_string(clip.peak));
+    i=i+1;
+  }
+  print("groups="+to_string(n)+";rejected="+to_string(bad));
+  return 0;
+}

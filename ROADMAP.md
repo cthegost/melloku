@@ -1,5 +1,7 @@
 # Roadmap
 
+**Native project gate (dev.20):** validated manifest build/test-native and explicitly granted atomic no-overwrite output; existing portable defaults remain. [Usable CLI workflow and concrete readiness roadmap](docs/native-project-output.md). Next: one real product component, physical/VM Windows & macOS evidence, separately versioned narrow typed native FFI, and lifetime/long-running workload design.
+
 **Native collection gate (dev.19):** checked vec/map mutable aliases, exact capacity and entry budgets, insertion order and UTF-16 AVL comparison. [ABI and next acceptance criteria](docs/native-cli-collections.md). Next: native project entry and atomic output, cross-platform/run testing, lifetime and application ecosystem.
 
 **Native value gate (dev.18):** checked immutable struct/enum and exhaustive match on native file CLI. Payload arena with small fixed-size typed slots. [ABI and next acceptance criteria](docs/native-cli-data.md). Next: native record vectors/maps, project output/packaging, cross-platform and lifetime tests.

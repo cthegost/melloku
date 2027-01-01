@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "melloku": "0.2.1-dev.20",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "compiler_argv": [
+    "-std=c17",
+    "-D_POSIX_C_SOURCE=200809L",
+    "-O3",
+    "-ffp-contract=off",
+    "-m64",
+    "-march=x86-64",
+    "-mtune=generic",
+    "-Werror=implicit-function-declaration",
+    "program.c",
+    "-o",
+    "program",
+    "-lm"
+  ],
+  "entryABI": "cli-output-v1",
+  "records": 32768,
+  "input_bytes": 3292481,
+  "input_sha256": "11b51cf06fdf6bbf6a6d6041620cd0869fa9a33985c0ae50324524acc07c45f4",
+  "output_bytes": 222660,
+  "output_sha256": "e8cc2c527dd21fd609f94d5dad828646ab331816b519ccf955cc2a260e0a7ec0",
+  "measurement": "Two warm-up pairs then 10 alternating-order cold subprocess pairs; warm filesystem. Identical 32 KiB buffer allocation, exact output/fuel/allocation budgets, compiler flags, write/fsync/link/no-overwrite/cleanup semantics. Control adds a flush after each guest print; no sync changes. Independent oracle and SHA, empty stdout, mode 0600, staging cleanup checked outside timing. Separate GNU ld --wrap=write binaries count explicit guest runtime writes only; library-internal syscalls not observed. All wrapped writes succeeded with exact total bytes. Exact output budget minus one fails with no destination or staging leftovers in both. Fresh wait4 helper records peak RSS. No general speed guarantee.",
+  "medians": {
+    "buffered_32k": {
+      "wall_ms": 109.98029349999999,
+      "peak_rss_kib": 15360.0
+    },
+    "flush_after_each_print": {
+      "wall_ms": 121.7311385,
+      "peak_rss_kib": 15360.0
+    }
+  },
+  "median_paired_wall_ratio_control_over_buffered": 1.0538386063141267,
+  "write_syscalls": {
+    "buffered_32k": {
+      "calls": 7,
+      "successful_calls": 7,
+      "bytes": 222660
+    },
+    "flush_after_each_print": {
+      "calls": 2050,
+      "successful_calls": 2050,
+      "bytes": 222660
+    }
+  },
+  "write_call_reduction_ratio": 292.85714285714283,
+  "failure_probes": {
+    "buffered_32k": {
+      "limit_minus_1_exit": 1,
+      "limit_minus_1_stderr": "main.mku:48:3: Execution output limit exceeded",
+      "collision_exit": 1,
+      "collision_stderr": "main.mku:25:1: Output already exists",
+      "collision_preserved": true,
+      "no_staging_leftovers": true
+    },
+    "flush_after_each_print": {
+      "limit_minus_1_exit": 1,
+      "limit_minus_1_stderr": "main.mku:48:3: Execution output limit exceeded",
+      "collision_exit": 1,
+      "collision_stderr": "main.mku:25:1: Output already exists",
+      "collision_preserved": true,
+      "no_staging_leftovers": true
+    }
+  },
+  "pairs": [
+    {
+      "buffered_32k": {
+        "wall_ms": 209.194228,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": -1.0
+      },
+      "flush_after_each_print": {
+        "wall_ms": 92.657969,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "flush_after_each_print": {
+        "wall_ms": 200.878165,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "buffered_32k": {
+        "wall_ms": 198.640685,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "buffered_32k": {
+        "wall_ms": 121.244571,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "flush_after_each_print": {
+        "wall_ms": 132.222614,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "flush_after_each_print": {
+        "wall_ms": 128.886244,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "buffered_32k": {
+        "wall_ms": 127.748172,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "buffered_32k": {
+        "wall_ms": 88.754771,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "flush_after_each_print": {
+        "wall_ms": 91.257469,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "flush_after_each_print": {
+        "wall_ms": 137.663019,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "buffered_32k": {
+        "wall_ms": 116.582461,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "buffered_32k": {
+        "wall_ms": 95.167885,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "flush_after_each_print": {
+        "wall_ms": 114.576033,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "flush_after_each_print": {
+        "wall_ms": 91.563358,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "buffered_32k": {
+        "wall_ms": 84.821781,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "buffered_32k": {
+        "wall_ms": 82.41806,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": -1.0
+      },
+      "flush_after_each_print": {
+        "wall_ms": 129.815816,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    },
+    {
+      "flush_after_each_print": {
+        "wall_ms": 78.997269,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      },
+      "buffered_32k": {
+        "wall_ms": 103.378126,
+        "peak_rss_kib": 15360,
+        "first_stdout_ms": -1.0
+      }
+    }
+  ]
+}

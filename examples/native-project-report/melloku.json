@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "entry": "main.mku",
+  "modules": [
+    "main.mku",
+    "model.mku"
+  ],
+  "tests": [
+    {
+      "name": "empty",
+      "lines": [],
+      "stdout": "collection frame audit\ngroups=0;rejected=0\n",
+      "result": 0
+    },
+    {
+      "name": "unicode-first-seen",
+      "lines": [
+        "🎥\t12",
+        "עברית\t32",
+        "missing",
+        "🎥\t18",
+        "",
+        "Outro\t16",
+        "עברית\t0",
+        "neg\t-1",
+        "\t5",
+        "𐀀\t8",
+        "Á\t17",
+        "Á\t19",
+        "\u0000\t1",
+        "﻿\t2"
+      ],
+      "stdout": "collection frame audit\n🎥\t2\t1\t30\t18\nעברית\t2\t1\t32\t32\nOutro\t1\t0\t16\t16\n\t1\t0\t5\t5\n𐀀\t1\t0\t8\t8\nÁ\t1\t1\t17\t17\nÁ\t1\t1\t19\t19\n\u0000\t1\t0\t1\t1\n﻿\t1\t0\t2\t2\ngroups=9;rejected=3\n",
+      "result": 0
+    }
+  ]
+}
