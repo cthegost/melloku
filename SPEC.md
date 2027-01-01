@@ -1,4 +1,6 @@
-# Melloku: 0.2.1-dev.13 (кандидат с прикладными CLI capabilities)
+# Melloku: 0.2.1-dev.15 (кандидат с нативными текстовыми CLI)
+
+Экспериментальный нативный ABI `cli-text-v1` поддерживает ограниченный набор операций с неизменяемыми строками и аргументами. Набор типов и семантика AST/WASM не изменены. [Поддержанные операции и лимиты](docs/native-cli-text.md).
 
 Семантика типов/enum/match dev.5 неизменна. Режимы structured, inline meter, linear buffer (dev.6), inline depth и proved loop (dev.7) и linear-wide (dev.8) — опциональные стратегии реализации WASM; default dispatch/host meter/host buffer/host depth/checked loop и стандартные ABI сохраняются. Dev.8 также добавил отдельный typed result API для одного f64_array входа и результата. Dev.9 добавляет отдельный opt-in C17 native f64-array-v1 ABI и raw binary64 file runner (см. ниже); default native int ABI и старые WASM режимы сохраняются. Proved loop применим только к статически доказанной чистой bounded read-only форме и после runtime guards, не к произвольному циклу. [Точный контракт, ограничения, воспроизведение и измерения](docs/WASM-PERFORMANCE.md).
 

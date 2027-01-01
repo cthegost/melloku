@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.15: compile a small text CLI to a standalone native executable.** The [frame audit](docs/native-cli-text.md) accepts a Unicode clip label and durations, checks the frame budget and reports slow or rejected samples. Linux x64 verified. This is a bounded literal/argument ABI, not a native implementation of the whole text and record library.
+
 **Dev.14: projects that check, test and build from one manifest.** Run `node dist/src/cli.js project test examples/options-frame-report/melloku.json` to check a real two-module tool on AST and WASM. A project declares its exact source graph and builds a relocatable, reproducible runnable package. [Commands and limits](docs/project-workflow.md).
 
 **Dev.13: practical CLI capabilities.** Explicit guest arguments after `--` via `io::arg_count` / `io::arg`; `--output FILE` stages budgeted print output with a bounded UTF-8 buffer and atomically publishes a new file without overwriting. The [filtered frame report](docs/cli-capabilities.md) works through source CLI and independent WASM packages. No ambient guest filesystem or native text/argument ABI.

@@ -10,8 +10,8 @@ function nativeBuildOptionsFromEnv(env) {
     const optimization = option?.value, entryABI = abi?.value;
     if (optimization !== undefined && optimization !== 'stock' && optimization !== 's1')
         throw new RangeError(option.name + ' must be stock or s1');
-    if (entryABI !== undefined && entryABI !== 'int-v1' && entryABI !== 'f64-array-v1')
-        throw new RangeError(abi.name + ' must be int-v1 or f64-array-v1');
+    if (entryABI !== undefined && entryABI !== 'int-v1' && entryABI !== 'f64-array-v1' && entryABI !== 'cli-text-v1')
+        throw new RangeError(abi.name + ' must be int-v1 or f64-array-v1 or cli-text-v1');
     return { ...(optimization === undefined ? {} : { optimization }), ...(entryABI === undefined ? {} : { entryABI }) };
 }
 const primitive = new Set(['int', 'bool', 'int_array', 'f64']);
@@ -21,6 +21,9 @@ const binaryMath = { '+': 'v_add', '-': 'v_sub', '*': 'v_mul', '/': 'v_div', '%'
 const comparisons = new Set(['<', '>', '<=', '>=', '==', '!=']);
 const nativeBuiltins = {
     int_array_new: 'v_array_new', int_array_length: 'v_array_length', int_array_get: 'v_array_get', int_array_set: 'v_array_set'
+};
+const textBuiltins = {
+    'io::arg_count': 'v_text_arg_count', 'io::arg': 'v_text_arg', string_length: 'v_text_length', is_int: 'v_text_is_int', parse_int: 'v_text_parse_int'
 };
 const bulkBuiltins = {
     f64_array_new: 'v_f64_array_new', f64_array_length: 'v_f64_array_length', f64_array_get: 'v_f64_array_get', f64_array_set: 'v_f64_array_set'
@@ -62,13 +65,15 @@ function emitNativeC(program, entryName, options = {}) {
     if (optimization !== 'stock' && optimization !== 's1')
         throw new RangeError('Invalid native optimization mode');
     const entryABI = options.entryABI ?? 'int-v1';
-    if (entryABI !== 'int-v1' && entryABI !== 'f64-array-v1')
+    if (entryABI !== 'int-v1' && entryABI !== 'f64-array-v1' && entryABI !== 'cli-text-v1')
         throw new RangeError('Invalid native entry ABI');
-    const bulk = entryABI === 'f64-array-v1';
+    const bulk = entryABI === 'f64-array-v1', text = entryABI === 'cli-text-v1';
+    if (text && optimization !== 'stock')
+        throw new RangeError('Native cli-text-v1 ABI supports stock lowering only');
     if (bulk && optimization !== 'stock')
         throw new RangeError('Native f64-array-v1 ABI supports stock lowering only');
-    const types = bulk ? new Set([...primitive, 'f64_array']) : primitive;
-    const isBuiltin = (name) => builtinNames.has(name) || (bulk && Object.hasOwn(bulkBuiltins, name));
+    const types = bulk ? new Set([...primitive, 'f64_array']) : text ? new Set([...primitive, 'string']) : primitive;
+    const isBuiltin = (name) => builtinNames.has(name) || (bulk && Object.hasOwn(bulkBuiltins, name)) || (text && Object.hasOwn(textBuiltins, name));
     requireCondition(program.meteringVersion === 1, 'Rebuild unmetered VIBE IR');
     const byName = new Map();
     for (const [id, f] of program.functions.entries()) {
@@ -76,6 +81,8 @@ function emitNativeC(program, entryName, options = {}) {
         byName.set(f.name, { f, id });
     }
     const start = byName.get(entryName);
+    if (!start && text)
+        throw new Error('AOT requires an exported () -> int function: ' + entryName);
     if (!start)
         throw new Error('AOT requires an exported ' + (bulk ? 'f64_array function with one f64_array argument: ' : 'int function with int arguments: ') + entryName);
     if ([start.f.result, ...start.f.params].some(t => t.startsWith('enum:')))
@@ -94,8 +101,27 @@ function emitNativeC(program, entryName, options = {}) {
         if (start.f.result !== 'f64_array' || start.f.params.length !== 1 || start.f.params[0] !== 'f64_array')
             unsupported(start.f.loc, 'f64-array-v1 requires exactly f64_array -> f64_array');
     }
+    else if (text) {
+        if (start.f.result !== 'int' || start.f.params.length !== 0)
+            unsupported(start.f.loc, 'cli-text-v1 requires exactly () -> int');
+    }
     else if (start.f.result !== 'int' || start.f.params.some(t => t !== 'int'))
         unsupported(start.f.loc, 'AOT requires an exported int function with int arguments');
+    // Only immutable literal and argv views exist in this ABI. Handles are table
+    // indices, never pointers; compare their contents, not their indices.
+    const literals = new Map();
+    let literalBytes = 0;
+    function addLiteral(value, at) {
+        requireCondition(typeof value === 'string', 'Invalid checked IR string literal');
+        if (literals.has(value))
+            return;
+        if (/[\uD800-\uDFFF]/u.test(value))
+            unsupported(at, 'ill-formed Unicode string literal');
+        literalBytes += Buffer.byteLength(value) * 4 + 64;
+        if (literalBytes > MAX_C_BYTES / 2)
+            limit(at, 'text literal table is too large');
+        literals.set(value, literals.size);
+    }
     const selected = new Map();
     let instructions = 0, hasFloat = bulk;
     function visit(item) {
@@ -137,12 +163,17 @@ function emitNativeC(program, entryName, options = {}) {
                 unsupported(ins.loc, 'string literal');
             if ((ins.op === 'binary' || ins.op === 'unary') && (!types.has(ins.operandType) || !types.has(ins.resultType) || (ins.operandType === 'int_array' || ins.operandType === 'f64_array')))
                 unsupported(ins.loc, 'operator on ' + ins.operandType);
+            if (text && ins.op === 'const' && ins.type === 'string')
+                addLiteral(ins.value, ins.loc);
+            if (text && (ins.op === 'binary' || ins.op === 'unary') && ins.operandType === 'string' &&
+                !(ins.op === 'binary' && (ins.operator === '==' || ins.operator === '!=')))
+                unsupported(ins.loc, 'cli-text-v1 supports string equality only (no concatenation)');
             if (ins.op === 'call') {
                 if (ins.name.startsWith('map::'))
                     unsupported(ins.loc, 'record maps are not supported by native AOT; use WASM');
                 if (ins.name.startsWith('vec::'))
                     unsupported(ins.loc, 'record vectors are not supported by native AOT; use WASM');
-                if (ins.name === 'io::arg' || ins.name === 'io::arg_count')
+                if (!text && (ins.name === 'io::arg' || ins.name === 'io::arg_count'))
                     unsupported(ins.loc, 'guest arguments are not supported by native AOT; use WASM');
                 if (ins.name === 'io::has_line')
                     unsupported(ins.loc, 'text input is not supported by native AOT; use WASM');
@@ -157,13 +188,13 @@ function emitNativeC(program, entryName, options = {}) {
                 if (isBuiltin(ins.name)) {
                     if (ins.name === 'print' && ins.argumentTypes[0] === 'f64')
                         unsupported(ins.loc, 'f64 print formatting is not supported by native AOT yet; use WASM or an explicit checked to_int');
-                    if (ins.name === 'print' && ins.argumentTypes[0] !== 'int' && ins.argumentTypes[0] !== 'bool')
+                    if (ins.name === 'print' && ins.argumentTypes[0] !== 'int' && ins.argumentTypes[0] !== 'bool' && !(text && ins.argumentTypes[0] === 'string'))
                         unsupported(ins.loc, 'print type');
                 }
                 else {
                     const callee = byName.get(ins.name);
                     if (!callee)
-                        unsupported(ins.loc, 'unknown callee ' + ins.name);
+                        unsupported(ins.loc, text ? 'cli-text-v1 does not support ' + ins.name : 'unknown callee ' + ins.name);
                     visit(callee);
                 }
             }
@@ -304,7 +335,7 @@ function emitNativeC(program, entryName, options = {}) {
             const lhs = s(h - 2, before?.[h - 2]), rhs = s(h - 1, before?.[h - 1]);
             switch (v.op) {
                 case 'const':
-                    append(s(h, v.type) + '=' + (v.type === 'f64' ? floatLiteral(v.value) : integer(v.value, v.loc)) + ';');
+                    append(s(h, v.type) + '=' + (v.type === 'f64' ? floatLiteral(v.value) : v.type === 'string' ? String(literals.get(v.value)) : integer(v.value, v.loc)) + ';');
                     break;
                 case 'load':
                 case 'store': {
@@ -330,7 +361,10 @@ function emitNativeC(program, entryName, options = {}) {
                     break;
                 case 'binary': {
                     const math = binaryMath[v.operator];
-                    if (v.operandType === 'f64') {
+                    if (v.operandType === 'string') {
+                        append(s(h - 2, v.resultType) + '=' + (v.operator === '!=' ? '!' : '') + 'v_text_eq(c,' + lhs + ',' + rhs + ',' + pos + ');');
+                    }
+                    else if (v.operandType === 'f64') {
                         const dest = s(h - 2, v.resultType);
                         if (v.operator === '%')
                             append(dest + '=fmod(' + lhs + ',' + rhs + ');');
@@ -366,7 +400,7 @@ function emitNativeC(program, entryName, options = {}) {
                     const tail = Array.from({ length: count }, (_, n) => ',' + s(base + n, v.argumentTypes[n])).join('');
                     const dest = s(base, v.resultType);
                     if (isBuiltin(v.name)) {
-                        const fn = v.name === 'print' ? (v.argumentTypes[0] === 'int' ? 'v_print_int' : 'v_print_bool') : floatBuiltins[v.name] ?? nativeBuiltins[v.name] ?? (bulk ? bulkBuiltins[v.name] : undefined);
+                        const fn = v.name === 'print' ? (v.argumentTypes[0] === 'int' ? 'v_print_int' : v.argumentTypes[0] === 'string' ? 'v_text_print' : 'v_print_bool') : floatBuiltins[v.name] ?? nativeBuiltins[v.name] ?? (bulk ? bulkBuiltins[v.name] : text ? textBuiltins[v.name] : undefined);
                         requireCondition(fn !== undefined, 'Invalid native builtin');
                         append(dest + '=' + fn + '(c' + tail + ',' + pos + ');');
                     }
@@ -388,14 +422,24 @@ function emitNativeC(program, entryName, options = {}) {
     }
     const funcs = [...selected.values()].map(item => emit(item)), exitLoc = loc(start.f.loc);
     const rows = locations.map(l => '  {' + cString(l.file) + ', ' + l.line + ', ' + l.column + '}').join(',\n');
+    const textTable = text ? [
+        'static const VText v_literals[]={',
+        ...([...literals.keys()].map(value => '  {' + cString(value) + ', ' + Buffer.byteLength(value) + ', ' + value.length + ', ' + Array.from(value).length + '},')),
+        ...(literals.size === 0 ? ['  {"", 0, 0, 0},'] : []),
+        '};', '#define V_TEXT_LITERAL_COUNT ' + literals.size, '#include "text-ops.h"'
+    ] : [];
     const body = [
-        '/* Generated from trusted checked VIBE IR. */', bulk ? '#include "bulk-runtime.h"' : '#include "runtime.h"', ...(hasFloat ? ['typedef union { vi i; double f; } VSlot;'] : []),
+        '/* Generated from trusted checked VIBE IR. */', bulk ? '#include "bulk-runtime.h"' : text ? '#include "text-runtime.h"' : '#include "runtime.h"', ...textTable, ...(hasFloat ? ['typedef union { vi i; double f; } VSlot;'] : []),
         funcs.map(f => f.signature + ';').join('\n'), funcs.map(f => f.body).join('\n\n'),
         'static const struct { const char *file; unsigned line,column; } positions[]={\n' + rows + '\n};',
         ...(bulk ? ['#define MELLOKU_BULK_ABI_V1 1',
             '#define VIBE_EXIT_LOCATION ' + exitLoc,
             'static vi vibe_bulk_entry(VCtx *c, vi input) {return ' + ident(start.id) + '(c,input);}',
-            '#include "bulk-runner.h"', ''] : [
+            '#include "bulk-runner.h"', ''] : text ? [
+            '#define VIBE_EXIT_LOCATION ' + exitLoc,
+            'static vi vibe_text_entry(VCtx *c) {return ' + ident(start.id) + '(c);}',
+            '#include "text-runner.h"', ''
+        ] : [
             '#define VIBE_ARGUMENT_COUNT ' + start.f.params.length,
             '#define VIBE_EXIT_LOCATION ' + exitLoc,
             'static vi vibe_entry(VCtx *c, const vi *args) {return ' + ident(start.id) + '(c' + start.f.params.map((_, n) => ',args[' + n + ']').join('') + ');}',

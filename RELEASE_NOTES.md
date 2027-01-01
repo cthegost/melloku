@@ -1,3 +1,7 @@
+# dev.15: bounded native text CLI
+
+- Opt in to a standalone argument-driven native executable with checked Unicode, numeric parsing, and budgeted output. The frame audit example, tests, and matched build/run measurements are in [the ABI guide](docs/native-cli-text.md). Existing native entry formats are unchanged.
+
 # dev.14: explicit project workflow
 
 - One manifest for checking a declared import graph, running deterministic dual-backend tests and building a standalone WASM package. Existing file CLI, project code license and native ABI are unchanged. [Details, caps, reproducibility and benchmark](docs/project-workflow.md).
