@@ -1,4 +1,6 @@
-# Melloku: 0.2.1-dev.18 (нативные номинальные данные)
+# Melloku: 0.2.1-dev.19 (нативные типизированные коллекции)
+
+ABI `cli-collections-v1` реализует существующие vec<Record> и map<Record>, проверяемые номинальные типы, точные логические бюджеты и устойчивые ссылки. Старые ABI/AST/WASM не изменены. [Контракт и ограничения](docs/native-cli-collections.md).
 
 ABI `cli-data-v1` реализует имеющиеся immutable struct, enum и match, включая вложенные payload и int/f64/bool/string, без изменения исходного синтаксиса и старого ABI. [Контракт, лимиты и пример](docs/native-cli-data.md).
 

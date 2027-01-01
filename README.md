@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.19: native indexed collections.** The opt-in `cli-collections-v1` ABI implements existing nominal record vectors and insertion-order AVL maps, with exact capacity budgets and checked mutable aliases. [Indexed multi-module frame report](docs/native-cli-collections.md). No default or previous ABI changes.
+
 **Dev.18: native nominal data.** The opt-in `cli-data-v1` ABI implements immutable nested records, payload-carrying enums and exhaustive match on the existing stream runtime. [Runnable multi-module frame audit](docs/native-cli-data.md). No old ABI/default changes.
 
 **Dev.17: native file-based utilities.** The opt-in `cli-stream-v1` ABI implements bounded buffered reads from one host-granted regular file. [Build the frame-log report](docs/native-cli-stream.md), with strict Unicode, stable retained strings and no ambient file access. Previous native formats and defaults are unchanged.

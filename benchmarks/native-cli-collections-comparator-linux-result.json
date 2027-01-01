@@ -1,0 +1,338 @@
+{
+  "version": 1,
+  "abi": "cli-collections-v1",
+  "melloku": "0.2.1-dev.19",
+  "compiler": {
+    "path": "/usr/bin/gcc",
+    "version": "gcc (Debian 14.2.0-19) 14.2.0",
+    "argv": [
+      "-std=c17",
+      "-D_POSIX_C_SOURCE=200809L",
+      "-O3",
+      "-ffp-contract=off",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-Werror=implicit-function-declaration",
+      "program.c",
+      "-o",
+      "program",
+      "-lm"
+    ],
+    "launcher": {
+      "path": "/usr/bin/gcc",
+      "prefix": []
+    }
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "map_header_sha256": "e6c0dec4711930141bcfc471586acfab9dbc206097d474251ff409a25420bbc5",
+  "input_utf8_bytes": 3292481,
+  "records": 32768,
+  "input_sha256": "11b51cf06fdf6bbf6a6d6041620cd0869fa9a33985c0ae50324524acc07c45f4",
+  "stdout_sha256": "e8cc2c527dd21fd609f94d5dad828646ab331816b519ccf955cc2a260e0a7ec0",
+  "report_summary": "groups=2048;rejected=6971",
+  "allocation_exact_bytes": 19540682,
+  "allocation_minus_one_identical_failure": true,
+  "method": "Identical native program with temporary scalar-rank-only comparator control; only BMP memcmp branch removed. Two warm-ups, eleven alternating timed pairs with exact same logical limit and verified output. Fresh C wait4 measurement. Synthetic direct comparator kernel separately measures long common-prefix BMP keys; includes key initialization and startup, not representative of all inputs.",
+  "medians": {
+    "fast": {
+      "wall_ms": 128.767963,
+      "peak_rss_kib": 15488,
+      "first_stdout_ms": 1.913677
+    },
+    "decoded": {
+      "wall_ms": 196.346483,
+      "peak_rss_kib": 15488,
+      "first_stdout_ms": 1.35132
+    }
+  },
+  "pairs_fast_faster": 10,
+  "series": [
+    {
+      "fast": {
+        "wall_ms": 121.271384,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 6.756227
+      },
+      "decoded": {
+        "wall_ms": 221.930274,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.35132
+      }
+    },
+    {
+      "decoded": {
+        "wall_ms": 161.91535,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 3.134587
+      },
+      "fast": {
+        "wall_ms": 116.944382,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.867401
+      }
+    },
+    {
+      "fast": {
+        "wall_ms": 187.332954,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 3.991794
+      },
+      "decoded": {
+        "wall_ms": 235.113097,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.498897
+      }
+    },
+    {
+      "decoded": {
+        "wall_ms": 351.922017,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 5.698355
+      },
+      "fast": {
+        "wall_ms": 135.88981,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.097924
+      }
+    },
+    {
+      "fast": {
+        "wall_ms": 128.767963,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.913677
+      },
+      "decoded": {
+        "wall_ms": 229.358434,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.262498
+      }
+    },
+    {
+      "decoded": {
+        "wall_ms": 177.67947,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 2.079497
+      },
+      "fast": {
+        "wall_ms": 204.398995,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 4.91932
+      }
+    },
+    {
+      "fast": {
+        "wall_ms": 144.606145,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.359088
+      },
+      "decoded": {
+        "wall_ms": 172.333744,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.070339
+      }
+    },
+    {
+      "decoded": {
+        "wall_ms": 196.346483,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.005883
+      },
+      "fast": {
+        "wall_ms": 126.189902,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.281481
+      }
+    },
+    {
+      "fast": {
+        "wall_ms": 122.345274,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 4.48564
+      },
+      "decoded": {
+        "wall_ms": 197.045227,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 2.605962
+      }
+    },
+    {
+      "decoded": {
+        "wall_ms": 152.291933,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.16296
+      },
+      "fast": {
+        "wall_ms": 150.084763,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 2.615071
+      }
+    },
+    {
+      "fast": {
+        "wall_ms": 115.191516,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.275291
+      },
+      "decoded": {
+        "wall_ms": 129.300382,
+        "peak_rss_kib": 15488,
+        "first_stdout_ms": 1.175049
+      }
+    }
+  ],
+  "kernel": {
+    "keys": 4096,
+    "common_bmp_scalars": 512,
+    "bytes_per_key": 1540,
+    "comparisons": 250000,
+    "oracle_stdout": "comparisons=250000;sum=-381\n",
+    "series": [
+      {
+        "fast": {
+          "wall_ms": 82.870776,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 82.821832
+        },
+        "decoded": {
+          "wall_ms": 767.326006,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 766.632916
+        }
+      },
+      {
+        "decoded": {
+          "wall_ms": 857.178417,
+          "peak_rss_kib": 6528,
+          "first_stdout_ms": 856.047984
+        },
+        "fast": {
+          "wall_ms": 52.991402,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 52.518046
+        }
+      },
+      {
+        "fast": {
+          "wall_ms": 50.303196,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 49.250365
+        },
+        "decoded": {
+          "wall_ms": 922.984389,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 922.511869
+        }
+      },
+      {
+        "decoded": {
+          "wall_ms": 935.833406,
+          "peak_rss_kib": 6528,
+          "first_stdout_ms": 934.567748
+        },
+        "fast": {
+          "wall_ms": 91.400958,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 89.631931
+        }
+      },
+      {
+        "fast": {
+          "wall_ms": 74.628444,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 74.114813
+        },
+        "decoded": {
+          "wall_ms": 885.219176,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 884.846858
+        }
+      },
+      {
+        "decoded": {
+          "wall_ms": 596.187328,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 595.521963
+        },
+        "fast": {
+          "wall_ms": 85.684757,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 84.562355
+        }
+      },
+      {
+        "fast": {
+          "wall_ms": 82.352226,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 81.550183
+        },
+        "decoded": {
+          "wall_ms": 655.04599,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 654.76805
+        }
+      },
+      {
+        "decoded": {
+          "wall_ms": 1029.322487,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 1028.764774
+        },
+        "fast": {
+          "wall_ms": 55.785601,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 54.047843
+        }
+      },
+      {
+        "fast": {
+          "wall_ms": 78.048243,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 77.044187
+        },
+        "decoded": {
+          "wall_ms": 675.139317,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 674.224696
+        }
+      },
+      {
+        "decoded": {
+          "wall_ms": 776.797122,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 775.309484
+        },
+        "fast": {
+          "wall_ms": 57.354934,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 56.929633
+        }
+      },
+      {
+        "fast": {
+          "wall_ms": 89.494084,
+          "peak_rss_kib": 6784,
+          "first_stdout_ms": 87.841091
+        },
+        "decoded": {
+          "wall_ms": 905.805023,
+          "peak_rss_kib": 6528,
+          "first_stdout_ms": 903.319688
+        }
+      }
+    ],
+    "medians": {
+      "fast": {
+        "wall_ms": 78.048243,
+        "peak_rss_kib": 6784,
+        "first_stdout_ms": 77.044187
+      },
+      "decoded": {
+        "wall_ms": 857.178417,
+        "peak_rss_kib": 6784,
+        "first_stdout_ms": 856.047984
+      }
+    },
+    "pairs_fast_faster": 11
+  }
+}

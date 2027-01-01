@@ -15,32 +15,32 @@
       "sha256": "fddf8a550f412818904f65e209a28ad1b0b92c7d693f1b94bcdb5ef9c3596e93"
     },
     "README.md": {
-      "bytes": 18514,
-      "sha256": "3cd93d20c3307c57d8efcf801d1d7ed4b5cf6ef228f36ede679510689df8c43c"
+      "bytes": 18826,
+      "sha256": "cb908bd0cb15493019f97e5d686e22ccf87e3638895340912dcf47911bb11590"
     },
     "README.ru.md": {
-      "bytes": 13240,
-      "sha256": "8c6399606eee1397dcbf2f3c1172882bffda2a388f07f8eec0410539ccad3a66"
+      "bytes": 13650,
+      "sha256": "0301bf1b277ae39ef52524e124c6b883f3a1e1a25fbb4047a85bdc0a43868b4c"
     },
     "RELEASE-STATUS.md": {
       "bytes": 1355,
-      "sha256": "a6d0ecb5b3c3db9576a7706e6d4cdb78edd1dc6f239eff992ed19819bb7407f9"
+      "sha256": "720acb39b240db04e007b6263671e730e4cb97c8286f783ec4a291a3eded2fa4"
     },
     "RELEASE_NOTES.md": {
-      "bytes": 14448,
-      "sha256": "5548085ac00719f598db16286c7663e67d804fdc48bea8412ecc6c8473e9e33b"
+      "bytes": 14768,
+      "sha256": "1c15d413a8d297b164bd1d80a1990c045f80d49830beb68aeaf911f0da3f3d14"
     },
     "ROADMAP.md": {
-      "bytes": 7216,
-      "sha256": "f5799cfc74e3f2e92981ee43f10c5eb67913fb0890d7f5e5979b4d90d073fe75"
+      "bytes": 7542,
+      "sha256": "e65731d4f9e0dede224c5c3fd9aad2670deda15b218e41cf2bbc7ca9a46281cc"
     },
     "SECURITY.md": {
       "bytes": 3624,
       "sha256": "3d1eba59f0a9e7aebe857fd41ed7ebee3fa83c5b3d9fa17ff3d02d8aecc25627"
     },
     "SPEC.md": {
-      "bytes": 89375,
-      "sha256": "d21c59d9c6b1091f931470f226a1cf138043f61b31cdc7180589abecc7e719b0"
+      "bytes": 89755,
+      "sha256": "cbbaa5ac0d657c702f53b1331c315ce490a6a9ea5b02d604809eb83d06ae61d7"
     },
     "THIRD_PARTY_NOTICES.md": {
       "bytes": 4247,
@@ -345,6 +345,26 @@
     "benchmarks/native-bulk-worker.c": {
       "bytes": 2573,
       "sha256": "9b16cfe71417a47768549d7b1ee8e09bf7a31bda42cdd4ab5b286882f95c2544"
+    },
+    "benchmarks/native-cli-collections-comparator-linux-result.json": {
+      "bytes": 8231,
+      "sha256": "086b5bfd7b733e65a221bffa04cad4c3a11f0f090080f7dd853278ab760e475e"
+    },
+    "benchmarks/native-cli-collections-comparator.py": {
+      "bytes": 7663,
+      "sha256": "523eebb2a5094bf10ebaccb76e018670a3df6186099b791d52111802785f350a"
+    },
+    "benchmarks/native-cli-collections-linux-result.json": {
+      "bytes": 6575,
+      "sha256": "3c1322cf3e39a76b4aa757bb14de5764670c09186cb3a45ba2e9c25789f0d3ed"
+    },
+    "benchmarks/native-cli-collections.js": {
+      "bytes": 1926,
+      "sha256": "ba45b3191a0309964f3dd3d594e8a04c2bb0abaf8cfc06c8d71a09b45bc40e52"
+    },
+    "benchmarks/native-cli-collections.py": {
+      "bytes": 8819,
+      "sha256": "0ac5a41ff952ada1a828a4639df19d78953cd8322cc934582795d8d1143807d9"
     },
     "benchmarks/native-cli-data-arena-linux-result.json": {
       "bytes": 5062,
@@ -723,16 +743,16 @@
       "sha256": "816a3136a28468c4b8b875bb50578e6f6b7a1505d103c9e69b42311800891f5d"
     },
     "dist/src/native/index.js": {
-      "bytes": 38632,
-      "sha256": "d878c46efc124b8d288a854800ff0f99873c69cb3e6e0bc6a227d7882a01ce49"
+      "bytes": 40718,
+      "sha256": "fbd5590ce621dc29ef767446cae5c85576b1647620ac5baf2ee7b9c56f193d7d"
     },
     "dist/src/native/interval.js": {
       "bytes": 11890,
       "sha256": "9708f992f92f832ac7dd9d014ca901e762dcdead949cbccc40f6942a99c21bac"
     },
     "dist/src/native/package.js": {
-      "bytes": 10675,
-      "sha256": "4e18f17785c30ca9249de72a82395416a89584659523d4f76a9902102d2a5add"
+      "bytes": 10937,
+      "sha256": "481677d0955d03cf269df3c32ae1f8227635febdfdb62544bf59cc8dfb9ebfc2"
     },
     "dist/src/output.js": {
       "bytes": 6558,
@@ -892,7 +912,7 @@
     },
     "dist/test/melloku-migration.test.js": {
       "bytes": 15399,
-      "sha256": "efaad2291a45d34f968b7f501d36c58c34b7ab3c250d28637fb3274b81b0ce1e"
+      "sha256": "2f9f5507507947ea3398ab27db7ef92b3b1bc8a335510e3f75aef3bfcaedeff4"
     },
     "dist/test/modules.test.js": {
       "bytes": 5884,
@@ -901,6 +921,10 @@
     "dist/test/native-bulk.test.js": {
       "bytes": 18779,
       "sha256": "1826c428757bd75da484cdbefdf2527163b43d032974b25a0f2551d2d12b315b"
+    },
+    "dist/test/native-cli-collections.test.js": {
+      "bytes": 15706,
+      "sha256": "6e13cf1853474cf76fd72b538e3ff262e74da067ade566579ff1bf308b6a8a7c"
     },
     "dist/test/native-cli-data.test.js": {
       "bytes": 15628,
@@ -1058,6 +1082,10 @@
       "bytes": 16244,
       "sha256": "16b7084bf79410edc53150225aff5e2d9efd55e5ba1f640d867325d8db59491a"
     },
+    "docs/native-cli-collections.md": {
+      "bytes": 10135,
+      "sha256": "7cb38442294c9434e4ca3e89ea4d5da40dbffa1872b4c3980c588059f2e58da7"
+    },
     "docs/native-cli-data.md": {
       "bytes": 9688,
       "sha256": "efd0d13f3a249f347a6749f4a1f3ae16de2d152aee2e1cc15de593462e47c8ae"
@@ -1113,6 +1141,14 @@
     "examples/checked-squares.mku": {
       "bytes": 270,
       "sha256": "800b3c66464dbaaab78d4f8ffb9cc5356365d872265523bb3f2d0897903df678"
+    },
+    "examples/collection-frame-report/main.mku": {
+      "bytes": 1675,
+      "sha256": "dcffb2642d67424b07905b04db7a30da3ccdd5fc5dc62eb8c3e461e24db1bccc"
+    },
+    "examples/collection-frame-report/model.mku": {
+      "bytes": 507,
+      "sha256": "696ec1d7414e123e441949304e5a358db2eae1a9c05c4526a40d479af3abbe50"
     },
     "examples/crystal-runner/game.css": {
       "bytes": 3182,
@@ -1304,15 +1340,19 @@
     },
     "package-lock.json": {
       "bytes": 13379,
-      "sha256": "92914da8faae51bb20791c74514cfbe1ef100d61fb66eb01fcfed1d4547f4254"
+      "sha256": "fbd8a3360ac0a43affdb342e84d491f6de17ccda05e99a197b578442c8fb197b"
     },
     "package.json": {
       "bytes": 1700,
-      "sha256": "97e0543633c8f7d57af51a8e5921236f1c3a85efb46ea899840b8dc7634e8ce3"
+      "sha256": "c3bd6155f42056ac74b9b2df88ba9abec319e33edd69d9ce30f2f9e594b42a00"
     },
     "scripts/build-crystal-runner.cjs": {
       "bytes": 1383,
       "sha256": "bf08fc1b2bea78ebae8205d3286ceb0e57f2b2b92655b73b83164ba114a6075b"
+    },
+    "scripts/check-native-collections.py": {
+      "bytes": 6211,
+      "sha256": "f397c47b2b19c760a89b031f27f7f53076e217b59817c0426a2755c05cc4dbd5"
     },
     "scripts/check-native-data.py": {
       "bytes": 5886,
@@ -1363,16 +1403,16 @@
       "sha256": "6122833d1e2ad8bd0f55998711fef57a85ef597755d3fb928e95777406c6a59c"
     },
     "src/native/index.ts": {
-      "bytes": 31608,
-      "sha256": "235b56b36a82ca23394aaedb597ac7d3d72160f02ff0cef4b6264097e82603a3"
+      "bytes": 33317,
+      "sha256": "6972f37b99b331ace04acfe1464f8129cd5f665200cff60b390a2f4701c5019b"
     },
     "src/native/interval.ts": {
       "bytes": 9801,
       "sha256": "e812508b6a98cc14ab0f3c7b0226a49f7e8021fa3357bdb7fff1087d3062c560"
     },
     "src/native/package.ts": {
-      "bytes": 9567,
-      "sha256": "35d3434b439c2bacc89f0b687b53e70dcdaf7a3292be8d433255ea07c402a135"
+      "bytes": 9812,
+      "sha256": "8e4fc7aa8765589bd52880564cf86ee66430fd11294c5d0500dac27b22fb9df5"
     },
     "src/output.ts": {
       "bytes": 5314,
@@ -1482,6 +1522,22 @@
       "bytes": 4917,
       "sha256": "3aafaf0049be53d9c604f0ac746746f0a2591921cb328699aae570774212b6a3"
     },
+    "support/native/collections-map.h": {
+      "bytes": 8125,
+      "sha256": "e6c0dec4711930141bcfc471586acfab9dbc206097d474251ff409a25420bbc5"
+    },
+    "support/native/collections-runner.h": {
+      "bytes": 3539,
+      "sha256": "e960dd1b9c0772a706d593c3cf795d628f2b61e738e9f6805896eae96b40b03b"
+    },
+    "support/native/collections-types.h": {
+      "bytes": 480,
+      "sha256": "54eb844a15b518f70bf90b515dc0a438bae12bd83fc203eec41c460a46d77997"
+    },
+    "support/native/collections-vec.h": {
+      "bytes": 4552,
+      "sha256": "bd8db94d70d7b21d541bb9087d874a6ed4cc4e14d71e30579e936d89c7a7c33d"
+    },
     "support/native/data-ops.h": {
       "bytes": 5285,
       "sha256": "f072774ad2df506336667aadc60a0f54600518ca8a280790f02521577fe938e8"
@@ -1578,6 +1634,10 @@
       "bytes": 18897,
       "sha256": "67eaa1b9dce56d04ec551d30315bea60bc54f828e87eccb7ce54557ff11699a6"
     },
+    "test/fixtures/native-collections-allocation-audit.c": {
+      "bytes": 1447,
+      "sha256": "bf9d3f792adf60f332446b99e420e02ee88055d2ce78fa00178973666e26bf91"
+    },
     "test/fixtures/native-data-allocation-audit.c": {
       "bytes": 1447,
       "sha256": "bf9d3f792adf60f332446b99e420e02ee88055d2ce78fa00178973666e26bf91"
@@ -1585,6 +1645,10 @@
     "test/fixtures/native-data-direct-audit.c": {
       "bytes": 4000,
       "sha256": "08c649155bd542b58e29977dd47d227a3264682ca76894fa4a0449a7a9cef100"
+    },
+    "test/fixtures/native-map-audit.c": {
+      "bytes": 4028,
+      "sha256": "88d2b7b2141c18c1d7d934fc91e66a660809101574759bbcdef0a0a39332f0c9"
     },
     "test/fixtures/native-stream-fd-audit.c": {
       "bytes": 1082,
@@ -1597,6 +1661,10 @@
     "test/fixtures/native-text-search-oracle.c": {
       "bytes": 3196,
       "sha256": "2cb5d1baf4e6bd2e700488608bb1344b3b20c4ca13591ce3d242062d5d0379dd"
+    },
+    "test/fixtures/native-vector-audit.c": {
+      "bytes": 4055,
+      "sha256": "9ccfded34f1361ad21de45634358dcec23c7611d51ee8ea14ddee3b908848efa"
     },
     "test/game.test.ts": {
       "bytes": 1282,
@@ -1620,7 +1688,7 @@
     },
     "test/melloku-migration.test.ts": {
       "bytes": 12542,
-      "sha256": "ade156c469e96121e8e1586b0550af4d71c441318f9a7146f0cbf1aec50ff9f9"
+      "sha256": "7330c17a5eab0403b00c44e32d570338c4ee88424088b7123efc55e9ecb7f411"
     },
     "test/modules.test.ts": {
       "bytes": 4339,
@@ -1629,6 +1697,10 @@
     "test/native-bulk.test.ts": {
       "bytes": 13754,
       "sha256": "878706b36c46162bbd85db77110a79fe8017ee41bda7ed4b3d230637d25c0ff6"
+    },
+    "test/native-cli-collections.test.ts": {
+      "bytes": 13316,
+      "sha256": "f6dc659394a02e6c0ede570ffc1dbacb047556573277ec5e0c04863670964d78"
     },
     "test/native-cli-data.test.ts": {
       "bytes": 13378,

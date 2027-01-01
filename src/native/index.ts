@@ -1,16 +1,17 @@
 import type { IRProgram, IRFunction, Instruction } from '../ir';
 import type { Location, VibeType } from '../compiler';
+import { isVectorCall,isMapCall } from '../compiler';
 import { VibeError } from '../compiler/diagnostics';
 import { prove } from './interval';
 import { readMellokuEnvironment } from '../runtime/limits';
 
 type Item = { f:IRFunction; id:number };
-export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1'; entryABI?: 'int-v1' | 'f64-array-v1' | 'cli-text-v1' | 'cli-text-v2' | 'cli-stream-v1' | 'cli-data-v1' }>;
+export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1'; entryABI?: 'int-v1' | 'f64-array-v1' | 'cli-text-v1' | 'cli-text-v2' | 'cli-stream-v1' | 'cli-data-v1' | 'cli-collections-v1' }>;
 export function nativeBuildOptionsFromEnv(env:Readonly<Record<string,string|undefined>>):NativeBuildOptions {
   const option=readMellokuEnvironment(env,'VIBE_NATIVE_OPTIMIZATION'),abi=readMellokuEnvironment(env,'VIBE_NATIVE_ABI');
   const optimization=option?.value,entryABI=abi?.value;
   if(optimization!==undefined&&optimization!=='stock'&&optimization!=='s1')throw new RangeError(option!.name+' must be stock or s1');
-  if(entryABI!==undefined&&entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1')throw new RangeError(abi!.name+' must be int-v1 or f64-array-v1 or cli-text-v1 or cli-text-v2 or cli-stream-v1 or cli-data-v1');
+  if(entryABI!==undefined&&entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1'&&entryABI!=='cli-collections-v1')throw new RangeError(abi!.name+' must be int-v1 or f64-array-v1 or cli-text-v1 or cli-text-v2 or cli-stream-v1 or cli-data-v1 or cli-collections-v1');
   return {...(optimization===undefined?{}:{optimization}),...(entryABI===undefined?{}:{entryABI})};
 }
 type EmitFlavor = Readonly<{suffix?:string;calleeSuffix?:string;quiet?:boolean;proofs?:ReadonlySet<number>}>;
@@ -63,8 +64,8 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   const optimization=options.optimization??'stock';
   if(optimization!=='stock'&&optimization!=='s1')throw new RangeError('Invalid native optimization mode');
   const entryABI=options.entryABI??'int-v1';
-  if(entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1')throw new RangeError('Invalid native entry ABI');
-  const bulk=entryABI==='f64-array-v1', data=entryABI==='cli-data-v1', stream=entryABI==='cli-stream-v1'||data, textV2=entryABI==='cli-text-v2'||stream, text=entryABI==='cli-text-v1'||textV2;
+  if(entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1'&&entryABI!=='cli-collections-v1')throw new RangeError('Invalid native entry ABI');
+  const bulk=entryABI==='f64-array-v1', collections=entryABI==='cli-collections-v1', data=entryABI==='cli-data-v1'||collections, stream=entryABI==='cli-stream-v1'||data, textV2=entryABI==='cli-text-v2'||stream, text=entryABI==='cli-text-v1'||textV2;
   if(text&&optimization!=='stock')throw new RangeError('Native '+entryABI+' ABI supports stock lowering only');
   if(bulk&&optimization!=='stock')throw new RangeError('Native f64-array-v1 ABI supports stock lowering only');
   const types=bulk?new Set<VibeType>([...primitive,'f64_array']):text?new Set<VibeType>([...primitive,'string']):primitive;
@@ -84,6 +85,10 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   function typeAllowed(t:VibeType,at:Location):boolean {
     if(types.has(t))return true;
     if(data&&(recs.has(t)||enums.has(t))){dataId(t,at);return true;}
+    if(collections&&(t.startsWith('vec:')||t.startsWith('map:'))){
+      const record=('record:'+t.slice(4)) as VibeType;
+      if(recs.has(record)){dataId(record,at);return true;}
+    }
     return false;
   }
   function dataField(t:VibeType|undefined,at:Location):number {
@@ -99,7 +104,8 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     string_slice:'v2_slice','text::find':'v2_find',to_string:'v2_to_int_string',
     ...(stream?{'io::has_line':'v3_has_line',read_line:'v3_read_line'}:{})
   }:textBuiltins;
-  const isBuiltin=(name:string)=>builtinNames.has(name)||(bulk&&Object.hasOwn(bulkBuiltins,name))||(text&&Object.hasOwn(textCalls,name));
+  const isCollection=(name:string)=>collections&&(isVectorCall(name)||isMapCall(name));
+  const isBuiltin=(name:string)=>isCollection(name)||builtinNames.has(name)||(bulk&&Object.hasOwn(bulkBuiltins,name))||(text&&Object.hasOwn(textCalls,name));
   requireCondition(program.meteringVersion===1,'Rebuild unmetered VIBE IR');
   const byName=new Map<string,Item>();
   for(const [id,f] of program.functions.entries()){
@@ -142,8 +148,8 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     if(f.locals.length>MAX_FRAME_VALUES)limit(f.loc,'too many locals');
     if(!data&&[...f.params,...f.locals,f.result].some(t=>t.startsWith('enum:')))unsupported(f.loc,'enums are not supported by native AOT yet; use WASM');
     if(!bulk&&[...f.params,...f.locals,f.result].includes('f64_array'))unsupported(f.loc,'f64_array is not supported by native AOT yet; use WASM');
-    if([...f.params,...f.locals,f.result].some(t=>t.startsWith('map:')))unsupported(f.loc,'record maps are not supported by native AOT; use WASM');
-    if([...f.params,...f.locals,f.result].some(t=>t.startsWith('vec:')))unsupported(f.loc,'record vectors are not supported by native AOT; use WASM');
+    if(!collections&&[...f.params,...f.locals,f.result].some(t=>t.startsWith('map:')))unsupported(f.loc,'record maps are not supported by native AOT; use WASM');
+    if(!collections&&[...f.params,...f.locals,f.result].some(t=>t.startsWith('vec:')))unsupported(f.loc,'record vectors are not supported by native AOT; use WASM');
     if(!data&&[...f.params,...f.locals,f.result].some(t=>t.startsWith('record:')))unsupported(f.loc,'records are not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].includes('f64'))hasFloat=true;
     if(![...f.params,...f.locals,f.result].every(t=>typeAllowed(t,f.loc)))unsupported(f.loc,'string types are outside the numeric/bool/int_array subset');
@@ -173,8 +179,8 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
         }
       }
       if(ins.op==='call'){
-        if(ins.name.startsWith('map::'))unsupported(ins.loc,'record maps are not supported by native AOT; use WASM');
-        if(ins.name.startsWith('vec::'))unsupported(ins.loc,'record vectors are not supported by native AOT; use WASM');
+        if(!collections&&ins.name.startsWith('map::'))unsupported(ins.loc,'record maps are not supported by native AOT; use WASM');
+        if(!collections&&ins.name.startsWith('vec::'))unsupported(ins.loc,'record vectors are not supported by native AOT; use WASM');
         if(!text&&(ins.name==='io::arg'||ins.name==='io::arg_count'))unsupported(ins.loc,'guest arguments are not supported by native AOT; use WASM');
         if(!stream&&ins.name==='io::has_line')unsupported(ins.loc,'text input is not supported by native AOT; use WASM');
         if(!data&&[...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('enum:')))unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
@@ -337,7 +343,18 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
           const count=v.argumentTypes.length,base=h-count;requireCondition(base>=0,'Invalid IR call stack');
           const tail=Array.from({length:count},(_,n)=>','+s(base+n,v.argumentTypes[n])).join('');
           const dest=s(base,v.resultType);
-          if(isBuiltin(v.name)){
+          if(isCollection(v.name)){
+            const kind=isVectorCall(v.name)?'vec':'map', operation=v.name.slice(5);
+            const ctor=operation.startsWith('new<');
+            const collectionType=ctor?v.resultType:v.argumentTypes[0];
+            requireCondition(collectionType?.startsWith(kind+':'),'Invalid checked IR collection type');
+            const record=('record:'+collectionType!.slice(4)) as VibeType;
+            const id=dataIds.get(record);requireCondition(id!==undefined,'Invalid checked IR collection record');
+            const suffix=ctor?'new':operation==='len'?'length':operation;
+            const names=kind==='vec'?['new','length','get','set','push','pop']:['new','length','index','has','get','set','get_at','set_at','key_at'];
+            requireCondition(names.includes(suffix),'Invalid checked IR collection builtin');
+            append(dest+'=v5_'+kind+'_'+suffix+'(c,'+id+(ctor&&kind==='vec'&&!count?',0':tail)+','+pos+');');
+          }else if(isBuiltin(v.name)){
             const fn=v.name==='print'?(v.argumentTypes[0]==='int'?'v_print_int':v.argumentTypes[0]==='string'?(textV2?'v2_print':'v_text_print'):'v_print_bool'):textV2&&v.name==='to_string'&&v.argumentTypes[0]==='bool'?'v2_to_bool_string':floatBuiltins[v.name]??nativeBuiltins[v.name]??(bulk?bulkBuiltins[v.name]:text?textCalls[v.name]:undefined);
             requireCondition(fn!==undefined,'Invalid native builtin');append(dest+'='+fn+'(c'+tail+','+pos+');');
           }else{
@@ -357,7 +374,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     'static const VText v_literals[]={',
     ...([...literals.keys()].map(value=>'  {'+cString(value)+', '+Buffer.byteLength(value)+', '+value.length+', '+Array.from(value).length+'},')),
     ...(literals.size===0?['  {"", 0, 0, 0},']:[]),
-    '};','#define V_TEXT_LITERAL_COUNT '+literals.size,'#include "text-ops.h"',...(textV2?['#include "text-v2-ops.h"']:[]),...(stream?['#include "stream-ops.h"']:[]),...(data?['#include "data-types.h"','static const V4Desc v4_descriptors[]={',...dataRows,...(dataRows.length?[]:['  {0, 0, {0}},']),'};','#define V4_DESCRIPTOR_COUNT '+dataRows.length,'#include "data-ops.h"']:[])
+    '};','#define V_TEXT_LITERAL_COUNT '+literals.size,'#include "text-ops.h"',...(textV2?['#include "text-v2-ops.h"']:[]),...(stream?['#include "stream-ops.h"']:[]),...(data?['#include "data-types.h"','static const V4Desc v4_descriptors[]={',...dataRows,...(dataRows.length?[]:['  {0, 0, {0}},']),'};','#define V4_DESCRIPTOR_COUNT '+dataRows.length,'#include "data-ops.h"']:[]),...(collections?['#include "collections-types.h"','#include "collections-vec.h"','#include "collections-map.h"']:[])
   ]:[];
   const body=[
     '/* Generated from trusted checked VIBE IR. */',bulk?'#include "bulk-runtime.h"':text?'#include "text-runtime.h"':'#include "runtime.h"',...textTable,...(hasFloat&&!data?['typedef union { vi i; double f; } VSlot;']:[]),
@@ -369,7 +386,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       '#include "bulk-runner.h"','']:text?[
       '#define VIBE_EXIT_LOCATION '+exitLoc,
       'static vi vibe_text_entry(VCtx *c) {return '+ident(start.id)+'(c);}',
-      data?'#include "data-runner.h"':stream?'#include "stream-runner.h"':textV2?'#include "text-v2-runner.h"':'#include "text-runner.h"','']:[
+      collections?'#include "collections-runner.h"':data?'#include "data-runner.h"':stream?'#include "stream-runner.h"':textV2?'#include "text-v2-runner.h"':'#include "text-runner.h"','']:[
       '#define VIBE_ARGUMENT_COUNT '+start.f.params.length,
       '#define VIBE_EXIT_LOCATION '+exitLoc,
       'static vi vibe_entry(VCtx *c, const vi *args) {return '+ident(start.id)+'(c'+start.f.params.map((_,n)=>',args['+n+']').join('')+');}',

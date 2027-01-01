@@ -1,5 +1,7 @@
 # Roadmap
 
+**Native collection gate (dev.19):** checked vec/map mutable aliases, exact capacity and entry budgets, insertion order and UTF-16 AVL comparison. [ABI and next acceptance criteria](docs/native-cli-collections.md). Next: native project entry and atomic output, cross-platform/run testing, lifetime and application ecosystem.
+
 **Native value gate (dev.18):** checked immutable struct/enum and exhaustive match on native file CLI. Payload arena with small fixed-size typed slots. [ABI and next acceptance criteria](docs/native-cli-data.md). Next: native record vectors/maps, project output/packaging, cross-platform and lifetime tests.
 
 **Native stream gate (dev.17):** explicitly granted bounded regular-file input, immutable retained lines and strict UTF-8. [Contract and next acceptance criteria](docs/native-cli-stream.md). Next: checked native records/enums, vectors/maps, project-native builds, atomic output and cross-platform validation.

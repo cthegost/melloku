@@ -1,3 +1,7 @@
+# dev.19: native record collections
+
+- Separate cli-collections-v1 ABI extends native data/stream with checked mutable vec<Record> and map<Record>, exact growth and entry budget, deterministic insertion-order AVL indexing and UTF-16 lexical keys. [Example, contract and remaining gaps](docs/native-cli-collections.md).
+
 # dev.18: native immutable nominal values
 
 - Separate cli-data-v1 ABI extends previous stream ABI with typed records, nested enum payloads and exhaustive match, exact logical charges and compact immutable payload storage. [Example and limits](docs/native-cli-data.md).
