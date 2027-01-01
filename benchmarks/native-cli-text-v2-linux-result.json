@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "melloku": "0.2.1-dev.16",
+  "platform": "Linux-x86_64",
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "node": "v24.24.0",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "source": "examples/argv-log-summary.mku",
+  "arguments": 128,
+  "input_utf8_bytes": 2090,
+  "input_sha256": "af9b7c383df0d1f09321f89121f7a15f24c8c62f0c55ca6e4ac655111841c5fc",
+  "stdout_sha256": "08843e32a4353d048989fa66444a18ee043d562ff467bac7ab7bba877edabf32",
+  "stdout_bytes": 2865,
+  "summary": [
+    "accepted=99;slow=56;skipped=6;rejected=22",
+    "mean_ms=19"
+  ],
+  "measurement": "wall: spawn + runtime startup + guest parse/report + output + exit; warm filesystem; 2 paired warmups, 13 alternating pairs; peak RSS via wait4 in a fresh small C parent (KiB, includes runtime overhead and kernel accounting floor); all samples checked against independent Python oracle and AST",
+  "build": {
+    "portable": {
+      "wall_ms": 183.568142,
+      "peak_rss_kib": 43720
+    },
+    "native": {
+      "wall_ms": 1270.855811,
+      "peak_rss_kib": 42824
+    }
+  },
+  "series": [
+    {
+      "portable": {
+        "wall_ms": 173.202663,
+        "peak_rss_kib": 41952
+      },
+      "native": {
+        "wall_ms": 2.812854,
+        "peak_rss_kib": 896
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 4.88914,
+        "peak_rss_kib": 896
+      },
+      "portable": {
+        "wall_ms": 117.489301,
+        "peak_rss_kib": 41824
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 205.63531,
+        "peak_rss_kib": 42084
+      },
+      "native": {
+        "wall_ms": 1.526366,
+        "peak_rss_kib": 896
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 3.794526,
+        "peak_rss_kib": 896
+      },
+      "portable": {
+        "wall_ms": 182.196399,
+        "peak_rss_kib": 41568
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 151.182337,
+        "peak_rss_kib": 41828
+      },
+      "native": {
+        "wall_ms": 1.763599,
+        "peak_rss_kib": 896
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 2.555631,
+        "peak_rss_kib": 896
+      },
+      "portable": {
+        "wall_ms": 200.014293,
+        "peak_rss_kib": 42336
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 175.189175,
+        "peak_rss_kib": 42208
+      },
+      "native": {
+        "wall_ms": 1.158209,
+        "peak_rss_kib": 896
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 1.324709,
+        "peak_rss_kib": 896
+      },
+      "portable": {
+        "wall_ms": 188.672222,
+        "peak_rss_kib": 42212
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 196.399421,
+        "peak_rss_kib": 41956
+      },
+      "native": {
+        "wall_ms": 2.239593,
+        "peak_rss_kib": 896
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 1.707011,
+        "peak_rss_kib": 896
+      },
+      "portable": {
+        "wall_ms": 248.602853,
+        "peak_rss_kib": 41824
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 154.178937,
+        "peak_rss_kib": 41696
+      },
+      "native": {
+        "wall_ms": 1.245074,
+        "peak_rss_kib": 896
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 1.157684,
+        "peak_rss_kib": 896
+      },
+      "portable": {
+        "wall_ms": 131.467854,
+        "peak_rss_kib": 41952
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 139.90746,
+        "peak_rss_kib": 41824
+      },
+      "native": {
+        "wall_ms": 1.327105,
+        "peak_rss_kib": 896
+      }
+    }
+  ],
+  "medians": {
+    "portable": {
+      "wall_ms": 175.189175,
+      "peak_rss_kib": 41952
+    },
+    "native": {
+      "wall_ms": 1.707011,
+      "peak_rss_kib": 896
+    }
+  },
+  "paired_native_wins": 13
+}

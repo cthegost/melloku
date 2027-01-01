@@ -10,8 +10,8 @@ function nativeBuildOptionsFromEnv(env) {
     const optimization = option?.value, entryABI = abi?.value;
     if (optimization !== undefined && optimization !== 'stock' && optimization !== 's1')
         throw new RangeError(option.name + ' must be stock or s1');
-    if (entryABI !== undefined && entryABI !== 'int-v1' && entryABI !== 'f64-array-v1' && entryABI !== 'cli-text-v1')
-        throw new RangeError(abi.name + ' must be int-v1 or f64-array-v1 or cli-text-v1');
+    if (entryABI !== undefined && entryABI !== 'int-v1' && entryABI !== 'f64-array-v1' && entryABI !== 'cli-text-v1' && entryABI !== 'cli-text-v2')
+        throw new RangeError(abi.name + ' must be int-v1 or f64-array-v1 or cli-text-v1 or cli-text-v2');
     return { ...(optimization === undefined ? {} : { optimization }), ...(entryABI === undefined ? {} : { entryABI }) };
 }
 const primitive = new Set(['int', 'bool', 'int_array', 'f64']);
@@ -65,15 +65,19 @@ function emitNativeC(program, entryName, options = {}) {
     if (optimization !== 'stock' && optimization !== 's1')
         throw new RangeError('Invalid native optimization mode');
     const entryABI = options.entryABI ?? 'int-v1';
-    if (entryABI !== 'int-v1' && entryABI !== 'f64-array-v1' && entryABI !== 'cli-text-v1')
+    if (entryABI !== 'int-v1' && entryABI !== 'f64-array-v1' && entryABI !== 'cli-text-v1' && entryABI !== 'cli-text-v2')
         throw new RangeError('Invalid native entry ABI');
-    const bulk = entryABI === 'f64-array-v1', text = entryABI === 'cli-text-v1';
+    const bulk = entryABI === 'f64-array-v1', textV2 = entryABI === 'cli-text-v2', text = entryABI === 'cli-text-v1' || textV2;
     if (text && optimization !== 'stock')
-        throw new RangeError('Native cli-text-v1 ABI supports stock lowering only');
+        throw new RangeError('Native ' + entryABI + ' ABI supports stock lowering only');
     if (bulk && optimization !== 'stock')
         throw new RangeError('Native f64-array-v1 ABI supports stock lowering only');
     const types = bulk ? new Set([...primitive, 'f64_array']) : text ? new Set([...primitive, 'string']) : primitive;
-    const isBuiltin = (name) => builtinNames.has(name) || (bulk && Object.hasOwn(bulkBuiltins, name)) || (text && Object.hasOwn(textBuiltins, name));
+    const textCalls = textV2 ? {
+        ...textBuiltins, string_length: 'v2_length', is_int: 'v2_is_int', parse_int: 'v2_parse_int',
+        string_slice: 'v2_slice', 'text::find': 'v2_find', to_string: 'v2_to_int_string'
+    } : textBuiltins;
+    const isBuiltin = (name) => builtinNames.has(name) || (bulk && Object.hasOwn(bulkBuiltins, name)) || (text && Object.hasOwn(textCalls, name));
     requireCondition(program.meteringVersion === 1, 'Rebuild unmetered VIBE IR');
     const byName = new Map();
     for (const [id, f] of program.functions.entries()) {
@@ -103,7 +107,7 @@ function emitNativeC(program, entryName, options = {}) {
     }
     else if (text) {
         if (start.f.result !== 'int' || start.f.params.length !== 0)
-            unsupported(start.f.loc, 'cli-text-v1 requires exactly () -> int');
+            unsupported(start.f.loc, entryABI + ' requires exactly () -> int');
     }
     else if (start.f.result !== 'int' || start.f.params.some(t => t !== 'int'))
         unsupported(start.f.loc, 'AOT requires an exported int function with int arguments');
@@ -166,7 +170,7 @@ function emitNativeC(program, entryName, options = {}) {
             if (text && ins.op === 'const' && ins.type === 'string')
                 addLiteral(ins.value, ins.loc);
             if (text && (ins.op === 'binary' || ins.op === 'unary') && ins.operandType === 'string' &&
-                !(ins.op === 'binary' && (ins.operator === '==' || ins.operator === '!=')))
+                !(ins.op === 'binary' && (ins.operator === '==' || ins.operator === '!=' || (textV2 && ins.operator === '+'))))
                 unsupported(ins.loc, 'cli-text-v1 supports string equality only (no concatenation)');
             if (ins.op === 'call') {
                 if (ins.name.startsWith('map::'))
@@ -186,6 +190,8 @@ function emitNativeC(program, entryName, options = {}) {
                 if (![...ins.argumentTypes, ins.resultType].every(t => types.has(t)))
                     unsupported(ins.loc, 'string I/O or string operation');
                 if (isBuiltin(ins.name)) {
+                    if (textV2 && ins.name === 'to_string' && ins.argumentTypes[0] !== 'int' && ins.argumentTypes[0] !== 'bool')
+                        unsupported(ins.loc, 'native to_string supports int and bool only');
                     if (ins.name === 'print' && ins.argumentTypes[0] === 'f64')
                         unsupported(ins.loc, 'f64 print formatting is not supported by native AOT yet; use WASM or an explicit checked to_int');
                     if (ins.name === 'print' && ins.argumentTypes[0] !== 'int' && ins.argumentTypes[0] !== 'bool' && !(text && ins.argumentTypes[0] === 'string'))
@@ -194,7 +200,7 @@ function emitNativeC(program, entryName, options = {}) {
                 else {
                     const callee = byName.get(ins.name);
                     if (!callee)
-                        unsupported(ins.loc, text ? 'cli-text-v1 does not support ' + ins.name : 'unknown callee ' + ins.name);
+                        unsupported(ins.loc, text ? entryABI + ' does not support ' + ins.name : 'unknown callee ' + ins.name);
                     visit(callee);
                 }
             }
@@ -362,7 +368,7 @@ function emitNativeC(program, entryName, options = {}) {
                 case 'binary': {
                     const math = binaryMath[v.operator];
                     if (v.operandType === 'string') {
-                        append(s(h - 2, v.resultType) + '=' + (v.operator === '!=' ? '!' : '') + 'v_text_eq(c,' + lhs + ',' + rhs + ',' + pos + ');');
+                        append(s(h - 2, v.resultType) + '=' + (v.operator === '!=' ? '!' : '') + (textV2 ? (v.operator === '+' ? 'v2_concat' : 'v2_eq') : 'v_text_eq') + '(c,' + lhs + ',' + rhs + ',' + pos + ');');
                     }
                     else if (v.operandType === 'f64') {
                         const dest = s(h - 2, v.resultType);
@@ -400,7 +406,7 @@ function emitNativeC(program, entryName, options = {}) {
                     const tail = Array.from({ length: count }, (_, n) => ',' + s(base + n, v.argumentTypes[n])).join('');
                     const dest = s(base, v.resultType);
                     if (isBuiltin(v.name)) {
-                        const fn = v.name === 'print' ? (v.argumentTypes[0] === 'int' ? 'v_print_int' : v.argumentTypes[0] === 'string' ? 'v_text_print' : 'v_print_bool') : floatBuiltins[v.name] ?? nativeBuiltins[v.name] ?? (bulk ? bulkBuiltins[v.name] : text ? textBuiltins[v.name] : undefined);
+                        const fn = v.name === 'print' ? (v.argumentTypes[0] === 'int' ? 'v_print_int' : v.argumentTypes[0] === 'string' ? (textV2 ? 'v2_print' : 'v_text_print') : 'v_print_bool') : textV2 && v.name === 'to_string' && v.argumentTypes[0] === 'bool' ? 'v2_to_bool_string' : floatBuiltins[v.name] ?? nativeBuiltins[v.name] ?? (bulk ? bulkBuiltins[v.name] : text ? textCalls[v.name] : undefined);
                         requireCondition(fn !== undefined, 'Invalid native builtin');
                         append(dest + '=' + fn + '(c' + tail + ',' + pos + ');');
                     }
@@ -426,7 +432,7 @@ function emitNativeC(program, entryName, options = {}) {
         'static const VText v_literals[]={',
         ...([...literals.keys()].map(value => '  {' + cString(value) + ', ' + Buffer.byteLength(value) + ', ' + value.length + ', ' + Array.from(value).length + '},')),
         ...(literals.size === 0 ? ['  {"", 0, 0, 0},'] : []),
-        '};', '#define V_TEXT_LITERAL_COUNT ' + literals.size, '#include "text-ops.h"'
+        '};', '#define V_TEXT_LITERAL_COUNT ' + literals.size, '#include "text-ops.h"', ...(textV2 ? ['#include "text-v2-ops.h"'] : [])
     ] : [];
     const body = [
         '/* Generated from trusted checked VIBE IR. */', bulk ? '#include "bulk-runtime.h"' : text ? '#include "text-runtime.h"' : '#include "runtime.h"', ...textTable, ...(hasFloat ? ['typedef union { vi i; double f; } VSlot;'] : []),
@@ -438,7 +444,7 @@ function emitNativeC(program, entryName, options = {}) {
             '#include "bulk-runner.h"', ''] : text ? [
             '#define VIBE_EXIT_LOCATION ' + exitLoc,
             'static vi vibe_text_entry(VCtx *c) {return ' + ident(start.id) + '(c);}',
-            '#include "text-runner.h"', ''
+            textV2 ? '#include "text-v2-runner.h"' : '#include "text-runner.h"', ''
         ] : [
             '#define VIBE_ARGUMENT_COUNT ' + start.f.params.length,
             '#define VIBE_EXIT_LOCATION ' + exitLoc,

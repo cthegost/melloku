@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "melloku": "0.2.1-dev.16",
+  "platform": "linux-x64",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "flags": [
+    "-std=c17",
+    "-D_POSIX_C_SOURCE=200809L",
+    "-O3",
+    "-ffp-contract=off",
+    "-m64",
+    "-march=x86-64",
+    "-mtune=generic",
+    "-Werror=implicit-function-declaration",
+    "program.c",
+    "-o",
+    "program",
+    "-lm"
+  ],
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "view_header_sha256": "072faba2fa59682771d987187e156e379ff65a58655bdf5545412605b88de9dd",
+  "copy_header_sha256": "717309a89e2b99bc0018776109da6c94f424b8a1c3f756c04995e953811ca180",
+  "c_source_sha256": "4d4c90032dd1cc29c5b85a80582104fbee5e353d71581ab09dc2ab404a460785",
+  "input_sha256": "6960147b7981d6c8f18dfaa01e4eae7670c85501a3424d0910946d92c3a3279a",
+  "input_utf8_bytes": 29255,
+  "records": 32,
+  "rounds": 300,
+  "allocation_limit": 37226422,
+  "stdout_sha256": "62d5561474d8e417a0ed39c40eef3f1208d7ca97c4a425c804a85e127991e730",
+  "stdout": "9600\n5930100\n",
+  "allocation_boundary_verified": true,
+  "measurement": "cold process; warm filesystem; 2 paired warmups, 9 alternating pairs; wait4 peak RSS KiB; includes native runtime startup + guest parse/reconstruction/cleanup; exact stdout and allocation boundary; targeted synthetic microbenchmark, not a general application speed claim",
+  "series": [
+    {
+      "views": {
+        "wall_ms": 20.120057,
+        "peak_rss_kib": 2432
+      },
+      "copy": {
+        "wall_ms": 36.066518,
+        "peak_rss_kib": 19968
+      }
+    },
+    {
+      "copy": {
+        "wall_ms": 50.737106,
+        "peak_rss_kib": 19968
+      },
+      "views": {
+        "wall_ms": 23.964985,
+        "peak_rss_kib": 2432
+      }
+    },
+    {
+      "views": {
+        "wall_ms": 17.906776,
+        "peak_rss_kib": 2432
+      },
+      "copy": {
+        "wall_ms": 52.457923,
+        "peak_rss_kib": 19968
+      }
+    },
+    {
+      "copy": {
+        "wall_ms": 36.748177,
+        "peak_rss_kib": 19968
+      },
+      "views": {
+        "wall_ms": 16.605127,
+        "peak_rss_kib": 2432
+      }
+    },
+    {
+      "views": {
+        "wall_ms": 19.917667,
+        "peak_rss_kib": 2432
+      },
+      "copy": {
+        "wall_ms": 46.873075,
+        "peak_rss_kib": 19968
+      }
+    },
+    {
+      "copy": {
+        "wall_ms": 41.885584,
+        "peak_rss_kib": 19968
+      },
+      "views": {
+        "wall_ms": 22.612578,
+        "peak_rss_kib": 2432
+      }
+    },
+    {
+      "views": {
+        "wall_ms": 22.372292,
+        "peak_rss_kib": 2432
+      },
+      "copy": {
+        "wall_ms": 34.621635,
+        "peak_rss_kib": 19968
+      }
+    },
+    {
+      "copy": {
+        "wall_ms": 44.981619,
+        "peak_rss_kib": 19968
+      },
+      "views": {
+        "wall_ms": 18.95358,
+        "peak_rss_kib": 2432
+      }
+    },
+    {
+      "views": {
+        "wall_ms": 20.137236,
+        "peak_rss_kib": 2432
+      },
+      "copy": {
+        "wall_ms": 43.720307,
+        "peak_rss_kib": 19968
+      }
+    }
+  ],
+  "medians": {
+    "views": {
+      "wall_ms": 20.120057,
+      "peak_rss_kib": 2432
+    },
+    "copy": {
+      "wall_ms": 43.720307,
+      "peak_rss_kib": 19968
+    }
+  },
+  "paired_views_faster": 9
+}

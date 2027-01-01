@@ -1,3 +1,7 @@
+# dev.16: native text processing
+
+- A separate cli-text-v2 ABI can slice, find, concatenate and format checked int/bool values. The previous ABI still rejects unsupported operations. See [the runnable tool, reuse strategy and remaining language gaps](docs/native-cli-text-v2.md).
+
 # dev.15: bounded native text CLI
 
 - Opt in to a standalone argument-driven native executable with checked Unicode, numeric parsing, and budgeted output. The frame audit example, tests, and matched build/run measurements are in [the ABI guide](docs/native-cli-text.md). Existing native entry formats are unchanged.

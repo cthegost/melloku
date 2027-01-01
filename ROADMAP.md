@@ -1,5 +1,7 @@
 # Roadmap
 
+**Native text gate (dev.16):** checked slicing/search/formatting and span reuse shipped as a separate opted-in ABI. Next: bounded native file/pipe input with strict Unicode and first-output/RSS measurements, then record/enum lowering, collections, project-native builds and cross-platform validation. [Acceptance criteria](docs/native-cli-text-v2.md).
+
 **Native CLI gate (dev.15):** validated UTF-8 argv, immutable text, checked parsing and line output now work for standalone native tools. Next candidates are streaming input and aggregate ownership; select one using a real file-processing benchmark and parity tests. Local project check/test/build landed in dev.14. [What works today](docs/native-cli-text.md).
 
 **Application gate (dev.13):** real parameterized frame reporting and explicit atomic text output now work in source CLI/portable WASM. Next: deterministic local project manifest, scoped module exports, project test discovery and reproducible dependency workflow. Native text/aggregate/argument ABI remains a separate compatibility gate. [Capability contracts and acceptance criteria](docs/cli-capabilities.md).

@@ -1,6 +1,6 @@
 {
   "name": "melloku",
-  "version": "0.2.1-dev.15",
+  "version": "0.2.1-dev.16",
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node --test dist/test/*.test.js",
