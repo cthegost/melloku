@@ -1,0 +1,26 @@
+// Nominal immutable measurements and exhaustive classification of a log line.
+struct Timing {
+  duration:int;
+  utilization:f64;
+  slow:bool;
+}
+struct Frame {
+  name:string;
+  timing:Timing;
+}
+enum Fault { Missing; NonNumeric; OutOfRange; }
+enum Row { Valid(Frame); Skipped(string); Invalid(Fault); }
+
+fn parse_row(line:string, threshold:int):Row {
+  let sep=text::find(line,"=");
+  let length=string_length(line);
+  if(sep<=0||sep==length-1){return Row.Invalid(Fault.Missing());}
+  let name=string_slice(line,0,sep);
+  let raw=string_slice(line,sep+1,length);
+  if(raw=="skip"){return Row.Skipped(name);}
+  if(!is_int(raw)){return Row.Invalid(Fault.NonNumeric());}
+  let duration=parse_int(raw);
+  if(duration<0||duration>600000){return Row.Invalid(Fault.OutOfRange());}
+  let ratio=to_f64(duration)/to_f64(threshold);
+  return Row.Valid(Frame(name,Timing(duration,ratio,duration>threshold)));
+}

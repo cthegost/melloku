@@ -1,3 +1,7 @@
+# dev.18: native immutable nominal values
+
+- Separate cli-data-v1 ABI extends previous stream ABI with typed records, nested enum payloads and exhaustive match, exact logical charges and compact immutable payload storage. [Example and limits](docs/native-cli-data.md).
+
 # dev.17: bounded native file input
 
 - Separate cli-stream-v1 ABI extends existing text operations with checked read_line and lookahead over an explicitly granted regular file. Buffered input is bounded; retained immutable lines use a per-run arena. [Tool, runtime contract and remaining gaps](docs/native-cli-stream.md).

@@ -107,7 +107,7 @@ export function buildNative(program:IRProgram,entryName:string,destination:strin
   try{
     writeFileSync(join(dest,'program.c'),source,{encoding:'utf8',flag:'wx'});
     copyFileSync(resolve(support,'../../LICENSE'),join(dest,'MELLOKU-LICENSE.txt'));
-    const supportFiles=options.entryABI==='f64-array-v1'?['runtime.h','bulk-runtime.h','bulk-runner.h']:options.entryABI==='cli-stream-v1'?['runtime.h','text-runtime.h','text-ops.h','text-v2-ops.h','text-two-way.h','stream-ops.h','stream-runner.h']:options.entryABI==='cli-text-v2'?['runtime.h','text-runtime.h','text-ops.h','text-v2-ops.h','text-two-way.h','text-v2-runner.h']:options.entryABI==='cli-text-v1'?['runtime.h','text-runtime.h','text-ops.h','text-runner.h']:['runtime.h','runner.h'];
+    const supportFiles=options.entryABI==='f64-array-v1'?['runtime.h','bulk-runtime.h','bulk-runner.h']:options.entryABI==='cli-data-v1'?['runtime.h','text-runtime.h','text-ops.h','text-v2-ops.h','text-two-way.h','stream-ops.h','data-types.h','data-ops.h','data-runner.h']:options.entryABI==='cli-stream-v1'?['runtime.h','text-runtime.h','text-ops.h','text-v2-ops.h','text-two-way.h','stream-ops.h','stream-runner.h']:options.entryABI==='cli-text-v2'?['runtime.h','text-runtime.h','text-ops.h','text-v2-ops.h','text-two-way.h','text-v2-runner.h']:options.entryABI==='cli-text-v1'?['runtime.h','text-runtime.h','text-ops.h','text-runner.h']:['runtime.h','runner.h'];
     for(const file of supportFiles){
       copyFileSync(join(support,file),join(dest,file));
     }

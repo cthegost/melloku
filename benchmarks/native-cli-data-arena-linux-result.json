@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "abi": "cli-data-v1",
+  "melloku": "0.2.1-dev.18",
+  "compiler": {
+    "path": "/usr/bin/gcc",
+    "version": "gcc (Debian 14.2.0-19) 14.2.0",
+    "argv": [
+      "-std=c17",
+      "-D_POSIX_C_SOURCE=200809L",
+      "-O3",
+      "-ffp-contract=off",
+      "-m64",
+      "-march=x86-64",
+      "-mtune=generic",
+      "-Werror=implicit-function-declaration",
+      "program.c",
+      "-o",
+      "program",
+      "-lm"
+    ],
+    "launcher": {
+      "path": "/usr/bin/gcc",
+      "prefix": []
+    }
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "data_ops_sha256": "f072774ad2df506336667aadc60a0f54600518ca8a280790f02521577fe938e8",
+  "data_types_sha256": "aae66e7820c723e1b08b1373725982309c5e660fadde454d82d572e10803dc78",
+  "input_utf8_bytes": 2995206,
+  "records": 32768,
+  "input_sha256": "f9c83d7382d8395e786879f9b1a43b150c4c2d4fae4406279e0a9e3c8e3cbfcf",
+  "stdout_sha256": "085fa6b29e83ee552cded0020ddb6ddbc20494e398bff986e3752d0e17d7873d",
+  "report": "typed frame audit\naccepted=25797;slow=14113;skipped=1650\nmissing=1425;nonnumeric=2149;outofrange=1747\nmean_ms=19;peak_ms=46;mean_utilization_permille=1231;label_points=2273523\n",
+  "allocation_exact_bytes": 15323266,
+  "allocation_minus_one_identical_failure": true,
+  "method": "Identical native program with temporary per-object allocation control; only immutable nominal-value payload storage changed. 2 warm-ups, 11 alternating timed pairs with exact same logical limit and verified output. Fresh C wait4 measurement; separate GNU ld wrapped allocation-call counts (excludes libc internals), not included in timing.",
+  "allocation_calls": {
+    "arena": {
+      "malloc": 118,
+      "calloc": 1,
+      "realloc": 47,
+      "non_null_free": 123
+    },
+    "per_object": {
+      "malloc": 84480,
+      "calloc": 1,
+      "realloc": 31,
+      "non_null_free": 84484
+    }
+  },
+  "medians": {
+    "arena": {
+      "wall_ms": 60.498361,
+      "peak_rss_kib": 11648,
+      "first_stdout_ms": 2.30258
+    },
+    "per_object": {
+      "wall_ms": 62.652518,
+      "peak_rss_kib": 12928,
+      "first_stdout_ms": 2.168966
+    }
+  },
+  "pairs_arena_faster": 5,
+  "series": [
+    {
+      "arena": {
+        "wall_ms": 75.027627,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 1.929646
+      },
+      "per_object": {
+        "wall_ms": 59.230347,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 2.527481
+      }
+    },
+    {
+      "per_object": {
+        "wall_ms": 74.84457,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 2.357456
+      },
+      "arena": {
+        "wall_ms": 52.079721,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 1.044402
+      }
+    },
+    {
+      "arena": {
+        "wall_ms": 60.498361,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 3.149632
+      },
+      "per_object": {
+        "wall_ms": 70.426466,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 2.037385
+      }
+    },
+    {
+      "per_object": {
+        "wall_ms": 83.920913,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 3.520909
+      },
+      "arena": {
+        "wall_ms": 54.510593,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 1.836521
+      }
+    },
+    {
+      "arena": {
+        "wall_ms": 59.853407,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 2.728639
+      },
+      "per_object": {
+        "wall_ms": 46.307399,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 1.612213
+      }
+    },
+    {
+      "per_object": {
+        "wall_ms": 41.349936,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 1.905658
+      },
+      "arena": {
+        "wall_ms": 52.682894,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 4.162404
+      }
+    },
+    {
+      "arena": {
+        "wall_ms": 82.883649,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 10.196342
+      },
+      "per_object": {
+        "wall_ms": 74.774611,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 2.765722
+      }
+    },
+    {
+      "per_object": {
+        "wall_ms": 61.23756,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 2.168966
+      },
+      "arena": {
+        "wall_ms": 70.310619,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 2.433212
+      }
+    },
+    {
+      "arena": {
+        "wall_ms": 54.895043,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 2.250726
+      },
+      "per_object": {
+        "wall_ms": 62.652518,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 2.145146
+      }
+    },
+    {
+      "per_object": {
+        "wall_ms": 50.325168,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 1.638484
+      },
+      "arena": {
+        "wall_ms": 98.912627,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 1.310379
+      }
+    },
+    {
+      "arena": {
+        "wall_ms": 69.503362,
+        "peak_rss_kib": 11648,
+        "first_stdout_ms": 2.30258
+      },
+      "per_object": {
+        "wall_ms": 89.258321,
+        "peak_rss_kib": 12928,
+        "first_stdout_ms": 5.079698
+      }
+    }
+  ]
+}

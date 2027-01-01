@@ -5,12 +5,12 @@ import { prove } from './interval';
 import { readMellokuEnvironment } from '../runtime/limits';
 
 type Item = { f:IRFunction; id:number };
-export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1'; entryABI?: 'int-v1' | 'f64-array-v1' | 'cli-text-v1' | 'cli-text-v2' | 'cli-stream-v1' }>;
+export type NativeBuildOptions = Readonly<{ optimization?: 'stock' | 's1'; entryABI?: 'int-v1' | 'f64-array-v1' | 'cli-text-v1' | 'cli-text-v2' | 'cli-stream-v1' | 'cli-data-v1' }>;
 export function nativeBuildOptionsFromEnv(env:Readonly<Record<string,string|undefined>>):NativeBuildOptions {
   const option=readMellokuEnvironment(env,'VIBE_NATIVE_OPTIMIZATION'),abi=readMellokuEnvironment(env,'VIBE_NATIVE_ABI');
   const optimization=option?.value,entryABI=abi?.value;
   if(optimization!==undefined&&optimization!=='stock'&&optimization!=='s1')throw new RangeError(option!.name+' must be stock or s1');
-  if(entryABI!==undefined&&entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1')throw new RangeError(abi!.name+' must be int-v1 or f64-array-v1 or cli-text-v1 or cli-text-v2 or cli-stream-v1');
+  if(entryABI!==undefined&&entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1')throw new RangeError(abi!.name+' must be int-v1 or f64-array-v1 or cli-text-v1 or cli-text-v2 or cli-stream-v1 or cli-data-v1');
   return {...(optimization===undefined?{}:{optimization}),...(entryABI===undefined?{}:{entryABI})};
 }
 type EmitFlavor = Readonly<{suffix?:string;calleeSuffix?:string;quiet?:boolean;proofs?:ReadonlySet<number>}>;
@@ -63,11 +63,37 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
   const optimization=options.optimization??'stock';
   if(optimization!=='stock'&&optimization!=='s1')throw new RangeError('Invalid native optimization mode');
   const entryABI=options.entryABI??'int-v1';
-  if(entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1')throw new RangeError('Invalid native entry ABI');
-  const bulk=entryABI==='f64-array-v1', stream=entryABI==='cli-stream-v1', textV2=entryABI==='cli-text-v2'||stream, text=entryABI==='cli-text-v1'||textV2;
+  if(entryABI!=='int-v1'&&entryABI!=='f64-array-v1'&&entryABI!=='cli-text-v1'&&entryABI!=='cli-text-v2'&&entryABI!=='cli-stream-v1'&&entryABI!=='cli-data-v1')throw new RangeError('Invalid native entry ABI');
+  const bulk=entryABI==='f64-array-v1', data=entryABI==='cli-data-v1', stream=entryABI==='cli-stream-v1'||data, textV2=entryABI==='cli-text-v2'||stream, text=entryABI==='cli-text-v1'||textV2;
   if(text&&optimization!=='stock')throw new RangeError('Native '+entryABI+' ABI supports stock lowering only');
   if(bulk&&optimization!=='stock')throw new RangeError('Native f64-array-v1 ABI supports stock lowering only');
   const types=bulk?new Set<VibeType>([...primitive,'f64_array']):text?new Set<VibeType>([...primitive,'string']):primitive;
+  // Named data is opt-in. Assign compact IDs only to selected graph types
+  // (and their immutable schema closure), independent of unused declarations.
+  const recs=new Map((program.records??[]).map(d=>['record:'+d.name,d] as const));
+  const enums=new Map((program.enums??[]).map(d=>['enum:'+d.name,d] as const));
+  const dataIds=new Map<VibeType,number>();
+  const recordSchema=(name:string)=>{const d=recs.get('record:'+name);requireCondition(d,'Invalid checked IR record');return d;};
+  const enumSchema=(name:string)=>{const d=enums.get('enum:'+name);requireCondition(d,'Invalid checked IR enum');return d;};
+  function dataId(type:VibeType,at:Location):number {
+    const saved=dataIds.get(type);if(saved!==undefined)return saved;
+    requireCondition(data&&(recs.has(type)||enums.has(type)),'Invalid checked IR data type');
+    if(dataIds.size>=4096)limit(at,'too many native data schemas');
+    const id=dataIds.size+1;dataIds.set(type,id);return id;
+  }
+  function typeAllowed(t:VibeType,at:Location):boolean {
+    if(types.has(t))return true;
+    if(data&&(recs.has(t)||enums.has(t))){dataId(t,at);return true;}
+    return false;
+  }
+  function dataField(t:VibeType|undefined,at:Location):number {
+    if(t===undefined)return 0;
+    if(t==='int')return -1;if(t==='bool')return -2;if(t==='string')return -3;if(t==='f64')return -4;
+    if(!recs.has(t)&&!enums.has(t))unsupported(at,'unsupported native immutable field '+t);
+    return dataId(t,at);
+  }
+  const recordType=(name:string):VibeType=>'record:'+name as VibeType;
+  const enumType=(name:string):VibeType=>'enum:'+name as VibeType;
   const textCalls:Readonly<Record<string,string>>=textV2?{
     ...textBuiltins,string_length:'v2_length',is_int:'v2_is_int',parse_int:'v2_parse_int',
     string_slice:'v2_slice','text::find':'v2_find',to_string:'v2_to_int_string',
@@ -104,7 +130,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     if(literalBytes>MAX_C_BYTES/2)limit(at,'text literal table is too large');
     literals.set(value,literals.size);
   }
-  const selected=new Map<string,Item>();let instructions=0,hasFloat=bulk;
+  const selected=new Map<string,Item>();let instructions=0,hasFloat=bulk||data;
   function visit(item:Item):void {
     const {f}=item;
     if(selected.has(f.name))return;
@@ -114,17 +140,17 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     instructions+=f.code.length;
     requireCondition(f.params.length<=f.locals.length && f.steps.length<=f.code.length,'Invalid checked IR locals or metering');
     if(f.locals.length>MAX_FRAME_VALUES)limit(f.loc,'too many locals');
-    if([...f.params,...f.locals,f.result].some(t=>t.startsWith('enum:')))unsupported(f.loc,'enums are not supported by native AOT yet; use WASM');
+    if(!data&&[...f.params,...f.locals,f.result].some(t=>t.startsWith('enum:')))unsupported(f.loc,'enums are not supported by native AOT yet; use WASM');
     if(!bulk&&[...f.params,...f.locals,f.result].includes('f64_array'))unsupported(f.loc,'f64_array is not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('map:')))unsupported(f.loc,'record maps are not supported by native AOT; use WASM');
     if([...f.params,...f.locals,f.result].some(t=>t.startsWith('vec:')))unsupported(f.loc,'record vectors are not supported by native AOT; use WASM');
-    if([...f.params,...f.locals,f.result].some(t=>t.startsWith('record:')))unsupported(f.loc,'records are not supported by native AOT yet; use WASM');
+    if(!data&&[...f.params,...f.locals,f.result].some(t=>t.startsWith('record:')))unsupported(f.loc,'records are not supported by native AOT yet; use WASM');
     if([...f.params,...f.locals,f.result].includes('f64'))hasFloat=true;
-    if(![...f.params,...f.locals,f.result].every(t=>types.has(t)))unsupported(f.loc,'string types are outside the numeric/bool/int_array subset');
+    if(![...f.params,...f.locals,f.result].every(t=>typeAllowed(t,f.loc)))unsupported(f.loc,'string types are outside the numeric/bool/int_array subset');
     // Reject unsupported operations in the selected functions, including dead branches.
     for(const ins of f.code){
-      if(ins.op==='enum_new'||ins.op==='enum_tag'||ins.op==='enum_get')unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
-      if(ins.op==='record_new'||ins.op==='record_get')unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');
+      if(!data&&(ins.op==='enum_new'||ins.op==='enum_tag'||ins.op==='enum_get'))unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
+      if(!data&&(ins.op==='record_new'||ins.op==='record_get'))unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');
       if(ins.op==='const'&&ins.type==='f64'||(ins.op==='binary'||ins.op==='unary')&&(ins.operandType==='f64'||ins.resultType==='f64')||ins.op==='call'&&(ins.argumentTypes.includes('f64')||ins.resultType==='f64'))
         hasFloat=true;
       if(ins.op==='const'&&!types.has(ins.type))unsupported(ins.loc,'string literal');
@@ -133,15 +159,28 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       if(text&&(ins.op==='binary'||ins.op==='unary')&&ins.operandType==='string'&&
          !(ins.op==='binary'&&(ins.operator==='=='||ins.operator==='!='||(textV2&&ins.operator==='+'))))
         unsupported(ins.loc,'cli-text-v1 supports string equality only (no concatenation)');
+      if(data&&(ins.op==='record_new'||ins.op==='record_get')){
+        const d=recordSchema(ins.name);dataId(recordType(ins.name),ins.loc);
+        if(ins.op==='record_new')requireCondition(d.fields.length===ins.fieldTypes.length&&d.fields.every((f,k)=>f.type===ins.fieldTypes[k]),'Invalid checked IR record fields');
+        else requireCondition(d.fields[ins.index]?.type===ins.resultType,'Invalid checked IR record field access');
+      }
+      if(data&&(ins.op==='enum_new'||ins.op==='enum_tag'||ins.op==='enum_get')){
+        const d=enumSchema(ins.name);dataId(enumType(ins.name),ins.loc);
+        if(ins.op==='enum_new'||ins.op==='enum_get'){
+          const variant=d.variants[ins.variant];requireCondition(variant,'Invalid checked IR enum variant');
+          if(ins.op==='enum_new')requireCondition((variant.payload!==undefined)===ins.hasPayload,'Invalid checked IR enum payload');
+          else requireCondition(variant.payload===ins.resultType,'Invalid checked IR enum payload type');
+        }
+      }
       if(ins.op==='call'){
         if(ins.name.startsWith('map::'))unsupported(ins.loc,'record maps are not supported by native AOT; use WASM');
         if(ins.name.startsWith('vec::'))unsupported(ins.loc,'record vectors are not supported by native AOT; use WASM');
         if(!text&&(ins.name==='io::arg'||ins.name==='io::arg_count'))unsupported(ins.loc,'guest arguments are not supported by native AOT; use WASM');
         if(!stream&&ins.name==='io::has_line')unsupported(ins.loc,'text input is not supported by native AOT; use WASM');
-        if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('enum:')))unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
+        if(!data&&[...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('enum:')))unsupported(ins.loc,'enums are not supported by native AOT yet; use WASM');
         if(!bulk&&[...ins.argumentTypes,ins.resultType].includes('f64_array'))unsupported(ins.loc,'f64_array is not supported by native AOT yet; use WASM');
-        if([...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('record:')))unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');
-        if(![...ins.argumentTypes,ins.resultType].every(t=>types.has(t)))unsupported(ins.loc,'string I/O or string operation');
+        if(!data&&[...ins.argumentTypes,ins.resultType].some(t=>t.startsWith('record:')))unsupported(ins.loc,'records are not supported by native AOT yet; use WASM');
+        if(![...ins.argumentTypes,ins.resultType].every(t=>typeAllowed(t,ins.loc)))unsupported(ins.loc,'string I/O or string operation');
         if(isBuiltin(ins.name)){
           if(textV2&&ins.name==='to_string'&&ins.argumentTypes[0]!=='int'&&ins.argumentTypes[0]!=='bool')unsupported(ins.loc,'native to_string supports int and bool only');
           if(ins.name==='print'&&ins.argumentTypes[0]==='f64')unsupported(ins.loc,'f64 print formatting is not supported by native AOT yet; use WASM or an explicit checked to_int');
@@ -155,6 +194,15 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     }
   }
   visit(start);
+  const dataRows:string[]=[];
+  if(data)for(const [type,id] of dataIds) {
+    // Map iteration includes newly discovered nested schemas without recursion.
+    const r=recs.get(type),e=enums.get(type);requireCondition(r||e,'Invalid checked IR data descriptor');
+    const fieldIds=r?r.fields.map(f=>dataField(f.type,f.loc)):e!.variants.map(v=>dataField(v.payload,v.loc));
+    requireCondition(id===dataRows.length+1&&fieldIds.length>=1&&fieldIds.length<=32,'Invalid checked IR data shape');
+    dataRows.push('  {'+(r?'0':'1')+', '+fieldIds.length+', {'+fieldIds.join(', ')+'}},');
+  }
+
   const locations:Location[]=[], ids=new Map<string,number>();let locationBytes=0;
   function loc(l:Location):number {
     requireCondition(typeof l.file==='string' && !l.file.includes('\0') && Number.isSafeInteger(l.line) && l.line>0 && l.line<=0xffffffff && Number.isSafeInteger(l.column) && l.column>0 && l.column<=0xffffffff,'Invalid IR source location');
@@ -178,6 +226,8 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       if(v.op==='const'||v.op==='load')delta=1;
       else if(v.op==='store'||v.op==='pop'||v.op==='return'||v.op==='jump_if_true'||v.op==='jump_if_false'||v.op==='binary')delta=-1;
       else if(v.op==='call')delta=1-v.argumentTypes.length;
+      else if(v.op==='record_new')delta=1-v.fieldTypes.length;
+      else if(v.op==='enum_new')delta=v.hasPayload?0:1;
       const next=h+delta;requireCondition(next>=0,'IR stack underflow');
       max=Math.max(max,h,next);
       if(f.locals.length+max>MAX_FRAME_VALUES)limit(f.loc,'native frame is too large');
@@ -203,6 +253,11 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
           case 'pop':take();break;
           case 'unary':take(v.operandType);next.push(v.resultType);break;
           case 'binary':take(v.operandType);take(v.operandType);next.push(v.resultType);break;
+          case 'record_new':for(let k=v.fieldTypes.length-1;k>=0;k--)take(v.fieldTypes[k]);next.push(recordType(v.name));break;
+          case 'record_get':take(recordType(v.name));next.push(v.resultType);break;
+          case 'enum_new':{const variant=enumSchema(v.name).variants[v.variant]!;if(v.hasPayload)take(variant.payload!);next.push(enumType(v.name));break;}
+          case 'enum_tag':take(enumType(v.name));next.push('int');break;
+          case 'enum_get':take(enumType(v.name));next.push(v.resultType);break;
           case 'call':for(let k=v.argumentTypes.length-1;k>=0;k--)take(v.argumentTypes[k]);next.push(v.resultType);break;
           case 'jump_if_false':case 'jump_if_true':take('bool');break;
           case 'return':take(f.result);continue;
@@ -253,6 +308,31 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
         case 'jump':append('goto L_'+target(v.label)+';');return;
         case 'jump_if_true':case 'jump_if_false':
           append('if('+(v.op==='jump_if_false'?'!':'')+rhs+')goto L_'+target(v.label)+';');break;
+        case 'record_new':{
+          requireCondition(data,'Unexpected native data operation');
+          const count=v.fieldTypes.length,base=h-count;const id=dataIds.get(recordType(v.name))!;
+          const vals=v.fieldTypes.map((t,k)=>'{.'+(t==='f64'?'f':'i')+'='+s(base+k,t)+'}').join(', ');
+          append(s(base,recordType(v.name))+'=v4_record_new(c,'+id+', (const VSlot[]){'+vals+'}, '+count+', '+pos+');');break;
+        }
+        case 'record_get':{
+          requireCondition(data,'Unexpected native data operation');
+          const id=dataIds.get(recordType(v.name))!;
+          append(s(h-1,v.resultType)+'=v4_record_get(c,'+rhs+','+id+','+v.index+','+pos+').'+(v.resultType==='f64'?'f':'i')+';');break;
+        }
+        case 'enum_new':{
+          requireCondition(data,'Unexpected native data operation');
+          const t=enumType(v.name),id=dataIds.get(t)!,base=h-(v.hasPayload?1:0);
+          const val=v.hasPayload?(before![h-1]==='f64'?'{.f=':'{.i=')+rhs+'}':'{.i=0}';
+          append(s(base,t)+'=v4_enum_new(c,'+id+','+v.variant+','+(v.hasPayload?'true':'false')+', (VSlot)'+val+', '+pos+');');break;
+        }
+        case 'enum_tag':{
+          requireCondition(data,'Unexpected native data operation');
+          append(s(h-1,'int')+'=v4_enum_tag(c,'+rhs+','+dataIds.get(enumType(v.name))!+','+pos+');');break;
+        }
+        case 'enum_get':{
+          requireCondition(data,'Unexpected native data operation');
+          append(s(h-1,v.resultType)+'=v4_enum_get(c,'+rhs+','+dataIds.get(enumType(v.name))!+','+v.variant+','+pos+').'+(v.resultType==='f64'?'f':'i')+';');break;
+        }
         case 'call':{
           const count=v.argumentTypes.length,base=h-count;requireCondition(base>=0,'Invalid IR call stack');
           const tail=Array.from({length:count},(_,n)=>','+s(base+n,v.argumentTypes[n])).join('');
@@ -277,10 +357,10 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
     'static const VText v_literals[]={',
     ...([...literals.keys()].map(value=>'  {'+cString(value)+', '+Buffer.byteLength(value)+', '+value.length+', '+Array.from(value).length+'},')),
     ...(literals.size===0?['  {"", 0, 0, 0},']:[]),
-    '};','#define V_TEXT_LITERAL_COUNT '+literals.size,'#include "text-ops.h"',...(textV2?['#include "text-v2-ops.h"']:[]),...(stream?['#include "stream-ops.h"']:[])
+    '};','#define V_TEXT_LITERAL_COUNT '+literals.size,'#include "text-ops.h"',...(textV2?['#include "text-v2-ops.h"']:[]),...(stream?['#include "stream-ops.h"']:[]),...(data?['#include "data-types.h"','static const V4Desc v4_descriptors[]={',...dataRows,...(dataRows.length?[]:['  {0, 0, {0}},']),'};','#define V4_DESCRIPTOR_COUNT '+dataRows.length,'#include "data-ops.h"']:[])
   ]:[];
   const body=[
-    '/* Generated from trusted checked VIBE IR. */',bulk?'#include "bulk-runtime.h"':text?'#include "text-runtime.h"':'#include "runtime.h"',...textTable,...(hasFloat?['typedef union { vi i; double f; } VSlot;']:[]),
+    '/* Generated from trusted checked VIBE IR. */',bulk?'#include "bulk-runtime.h"':text?'#include "text-runtime.h"':'#include "runtime.h"',...textTable,...(hasFloat&&!data?['typedef union { vi i; double f; } VSlot;']:[]),
     funcs.map(f=>f.signature+';').join('\n'),funcs.map(f=>f.body).join('\n\n'),
     'static const struct { const char *file; unsigned line,column; } positions[]={\n'+rows+'\n};',
     ...(bulk?['#define MELLOKU_BULK_ABI_V1 1',
@@ -289,7 +369,7 @@ export function emitNativeC(program:IRProgram,entryName:string,options:NativeBui
       '#include "bulk-runner.h"','']:text?[
       '#define VIBE_EXIT_LOCATION '+exitLoc,
       'static vi vibe_text_entry(VCtx *c) {return '+ident(start.id)+'(c);}',
-      stream?'#include "stream-runner.h"':textV2?'#include "text-v2-runner.h"':'#include "text-runner.h"','']:[
+      data?'#include "data-runner.h"':stream?'#include "stream-runner.h"':textV2?'#include "text-v2-runner.h"':'#include "text-runner.h"','']:[
       '#define VIBE_ARGUMENT_COUNT '+start.f.params.length,
       '#define VIBE_EXIT_LOCATION '+exitLoc,
       'static vi vibe_entry(VCtx *c, const vi *args) {return '+ident(start.id)+'(c'+start.f.params.map((_,n)=>',args['+n+']').join('')+');}',

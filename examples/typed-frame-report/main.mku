@@ -1,0 +1,47 @@
+import "model.mku";
+
+fn main():int {
+  let threshold=16;
+  let accepted=0;
+  let slow=0;
+  let skipped=0;
+  let missing=0;
+  let nonnumeric=0;
+  let outofrange=0;
+  let total=0;
+  let peak=0;
+  let label_points=0;
+  let utilization_sum=0;
+  print("typed frame audit");
+  while(io::has_line()){
+    match(parse_row(read_line(),threshold)){
+      Row.Valid(frame){
+        let t=frame.timing;
+        accepted=accepted+1;
+        total=total+t.duration;
+        if(t.duration>peak){peak=t.duration;}
+        if(t.slow){slow=slow+1;}
+        utilization_sum=utilization_sum+to_int(t.utilization*1000.0);
+        label_points=label_points+string_length(frame.name);
+      }
+      Row.Skipped(name){
+        skipped=skipped+1;
+        label_points=label_points+string_length(name);
+      }
+      Row.Invalid(fault){
+        match(fault){
+          Fault.Missing(){missing=missing+1;}
+          Fault.NonNumeric(){nonnumeric=nonnumeric+1;}
+          Fault.OutOfRange(){outofrange=outofrange+1;}
+        }
+      }
+    }
+  }
+  print("accepted="+to_string(accepted)+";slow="+to_string(slow)+";skipped="+to_string(skipped));
+  print("missing="+to_string(missing)+";nonnumeric="+to_string(nonnumeric)+";outofrange="+to_string(outofrange));
+  let mean=0;
+  let mean_util=0;
+  if(accepted>0){mean=total/accepted;mean_util=utilization_sum/accepted;}
+  print("mean_ms="+to_string(mean)+";peak_ms="+to_string(peak)+";mean_utilization_permille="+to_string(mean_util)+";label_points="+to_string(label_points));
+  return 0;
+}

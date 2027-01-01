@@ -1,4 +1,6 @@
-# Melloku: 0.2.1-dev.17 (нативный буферизованный ввод)
+# Melloku: 0.2.1-dev.18 (нативные номинальные данные)
+
+ABI `cli-data-v1` реализует имеющиеся immutable struct, enum и match, включая вложенные payload и int/f64/bool/string, без изменения исходного синтаксиса и старого ABI. [Контракт, лимиты и пример](docs/native-cli-data.md).
 
 ABI `cli-stream-v1` добавляет `read_line()` и `io::has_line()` над одним явно разрешённым файлом. Лимиты 64 МиБ на сырой файл и 1 МиБ на строку до LF, строгий UTF-8; прежний CLI/WASM не изменён. [Контракт и ограничения](docs/native-cli-stream.md).
 
