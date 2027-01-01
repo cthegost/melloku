@@ -1,0 +1,43 @@
+// Read a host-granted UTF-8 frame log: one scene=duration_ms or scene=skip per line.
+// program run --input frames.txt -- 16
+fn main():int {
+  let argc=io::arg_count();
+  if(argc!=1){print("usage: --input FILE -- threshold_ms");return 0;}
+  let threshold_text=io::arg(0);
+  if(!is_int(threshold_text)){print("invalid threshold");return 0;}
+  let threshold=parse_int(threshold_text);
+  if(threshold<1||threshold>600000){print("invalid threshold");return 0;}
+  let accepted=0;
+  let slow=0;
+  let skipped=0;
+  let rejected=0;
+  let total=0;
+  print("frame audit");
+  while(io::has_line()){
+    let cell=read_line();
+    let length=string_length(cell);
+    let sep=text::find(cell,"=");
+    if(sep<=0||sep==length-1){rejected=rejected+1;}
+    else{
+      let raw=string_slice(cell,sep+1,length);
+      if(raw=="skip"){skipped=skipped+1;}
+      else{
+        if(is_int(raw)){
+          let duration=parse_int(raw);
+          if(duration<0||duration>600000){rejected=rejected+1;}
+          else{
+            accepted=accepted+1;
+            total=total+duration;
+            let is_slow=duration>threshold;
+            if(is_slow){slow=slow+1;}
+
+          }
+        }else{rejected=rejected+1;}
+      }
+    }
+  }
+  print("accepted="+to_string(accepted)+";slow="+to_string(slow)+";skipped="+to_string(skipped)+";rejected="+to_string(rejected));
+  if(accepted>0){print("mean_ms="+to_string(total/accepted));}
+  else{print("mean_ms=0");}
+  return 0;
+}

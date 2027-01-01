@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "melloku": "0.2.1-dev.17",
+  "platform": "Linux-x86_64",
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "node": "v24.24.0",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "source": "examples/stream-frame-summary.mku",
+  "records": 32768,
+  "input_utf8_bytes": 2995206,
+  "input_sha256": "f9c83d7382d8395e786879f9b1a43b150c4c2d4fae4406279e0a9e3c8e3cbfcf",
+  "stdout_sha256": "2ba479bc39ab8b806170eaff4880876c48ff51d051603297bdfa1857807a73ae",
+  "stdout_bytes": 76,
+  "report": "frame audit\naccepted=25797;slow=14113;skipped=1650;rejected=5321\nmean_ms=19\n",
+  "measurement": "wall from spawn through exit incl stdout; warm filesystem; 2 warm-ups and 9 rotating process-order series. Fresh C wait4 parent for peak RSS KiB; first_stdout_ms is latency to first readable stdout bytes incl startup and header print (-1 if no stdout). AST includes source compilation; WASM/native prebuilt; build times separately. Direct JS control uses strict UTF8 decode, 32 KiB read buffer, identical field and output semantics on fixture, but lacks guest fuel/alloc/deadline metering; no equivalent runtime protection claim. No Rust comparator installed.",
+  "build": {
+    "portable": {
+      "wall_ms": 164.210938,
+      "peak_rss_kib": 43340,
+      "first_stdout_ms": 152.701217
+    },
+    "native": {
+      "wall_ms": 986.846261,
+      "peak_rss_kib": 46156,
+      "first_stdout_ms": 964.145651
+    }
+  },
+  "series": [
+    {
+      "native": {
+        "wall_ms": 79.636932,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 4.365408
+      },
+      "direct_js": {
+        "wall_ms": 216.427561,
+        "peak_rss_kib": 47812,
+        "first_stdout_ms": 147.330534
+      },
+      "ast": {
+        "wall_ms": 432.460972,
+        "peak_rss_kib": 53500,
+        "first_stdout_ms": 136.774595
+      },
+      "portable": {
+        "wall_ms": 342.951622,
+        "peak_rss_kib": 68340,
+        "first_stdout_ms": 111.453459
+      }
+    },
+    {
+      "direct_js": {
+        "wall_ms": 184.468339,
+        "peak_rss_kib": 48580,
+        "first_stdout_ms": 112.421042
+      },
+      "ast": {
+        "wall_ms": 879.000533,
+        "peak_rss_kib": 52424,
+        "first_stdout_ms": 139.02991
+      },
+      "portable": {
+        "wall_ms": 814.529445,
+        "peak_rss_kib": 67972,
+        "first_stdout_ms": 284.493917
+      },
+      "native": {
+        "wall_ms": 30.791469,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 1.577046
+      }
+    },
+    {
+      "ast": {
+        "wall_ms": 564.338101,
+        "peak_rss_kib": 52676,
+        "first_stdout_ms": 206.900325
+      },
+      "portable": {
+        "wall_ms": 333.358006,
+        "peak_rss_kib": 68312,
+        "first_stdout_ms": 125.071954
+      },
+      "native": {
+        "wall_ms": 36.671006,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 1.115914
+      },
+      "direct_js": {
+        "wall_ms": 235.706975,
+        "peak_rss_kib": 48200,
+        "first_stdout_ms": 145.585783
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 340.87944,
+        "peak_rss_kib": 67460,
+        "first_stdout_ms": 115.425643
+      },
+      "native": {
+        "wall_ms": 80.989612,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 1.136257
+      },
+      "direct_js": {
+        "wall_ms": 189.750252,
+        "peak_rss_kib": 49092,
+        "first_stdout_ms": 126.218011
+      },
+      "ast": {
+        "wall_ms": 540.449936,
+        "peak_rss_kib": 51656,
+        "first_stdout_ms": 181.514608
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 35.54581,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 1.442341
+      },
+      "direct_js": {
+        "wall_ms": 297.288582,
+        "peak_rss_kib": 48200,
+        "first_stdout_ms": 221.077134
+      },
+      "ast": {
+        "wall_ms": 373.145985,
+        "peak_rss_kib": 51116,
+        "first_stdout_ms": 125.108134
+      },
+      "portable": {
+        "wall_ms": 398.868989,
+        "peak_rss_kib": 68216,
+        "first_stdout_ms": 108.954611
+      }
+    },
+    {
+      "direct_js": {
+        "wall_ms": 151.994996,
+        "peak_rss_kib": 48580,
+        "first_stdout_ms": 84.849122
+      },
+      "ast": {
+        "wall_ms": 392.78103,
+        "peak_rss_kib": 51544,
+        "first_stdout_ms": 106.623572
+      },
+      "portable": {
+        "wall_ms": 342.235533,
+        "peak_rss_kib": 66336,
+        "first_stdout_ms": 129.508981
+      },
+      "native": {
+        "wall_ms": 22.581621,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 1.030342
+      }
+    },
+    {
+      "ast": {
+        "wall_ms": 402.490484,
+        "peak_rss_kib": 52756,
+        "first_stdout_ms": 140.389357
+      },
+      "portable": {
+        "wall_ms": 351.497235,
+        "peak_rss_kib": 68412,
+        "first_stdout_ms": 99.649834
+      },
+      "native": {
+        "wall_ms": 23.784865,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 1.274549
+      },
+      "direct_js": {
+        "wall_ms": 419.158836,
+        "peak_rss_kib": 48072,
+        "first_stdout_ms": 283.507311
+      }
+    },
+    {
+      "portable": {
+        "wall_ms": 562.470219,
+        "peak_rss_kib": 66664,
+        "first_stdout_ms": 270.54712
+      },
+      "native": {
+        "wall_ms": 25.132838,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 0.991728
+      },
+      "direct_js": {
+        "wall_ms": 312.223677,
+        "peak_rss_kib": 48840,
+        "first_stdout_ms": 186.202488
+      },
+      "ast": {
+        "wall_ms": 470.643648,
+        "peak_rss_kib": 51584,
+        "first_stdout_ms": 151.486966
+      }
+    },
+    {
+      "native": {
+        "wall_ms": 28.67487,
+        "peak_rss_kib": 7296,
+        "first_stdout_ms": 1.214959
+      },
+      "direct_js": {
+        "wall_ms": 158.001639,
+        "peak_rss_kib": 48708,
+        "first_stdout_ms": 91.476737
+      },
+      "ast": {
+        "wall_ms": 503.2345,
+        "peak_rss_kib": 50524,
+        "first_stdout_ms": 209.509572
+      },
+      "portable": {
+        "wall_ms": 439.836663,
+        "peak_rss_kib": 69312,
+        "first_stdout_ms": 103.172725
+      }
+    }
+  ],
+  "medians": {
+    "ast": {
+      "wall_ms": 470.643648,
+      "peak_rss_kib": 51656,
+      "first_stdout_ms": 140.389357
+    },
+    "portable": {
+      "wall_ms": 351.497235,
+      "peak_rss_kib": 68216,
+      "first_stdout_ms": 115.425643
+    },
+    "native": {
+      "wall_ms": 30.791469,
+      "peak_rss_kib": 7296,
+      "first_stdout_ms": 1.214959
+    },
+    "direct_js": {
+      "wall_ms": 216.427561,
+      "peak_rss_kib": 48580,
+      "first_stdout_ms": 145.585783
+    }
+  }
+}

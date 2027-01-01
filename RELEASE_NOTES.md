@@ -1,3 +1,7 @@
+# dev.17: bounded native file input
+
+- Separate cli-stream-v1 ABI extends existing text operations with checked read_line and lookahead over an explicitly granted regular file. Buffered input is bounded; retained immutable lines use a per-run arena. [Tool, runtime contract and remaining gaps](docs/native-cli-stream.md).
+
 # dev.16: native text processing
 
 - A separate cli-text-v2 ABI can slice, find, concatenate and format checked int/bool values. The previous ABI still rejects unsupported operations. See [the runnable tool, reuse strategy and remaining language gaps](docs/native-cli-text-v2.md).

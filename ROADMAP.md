@@ -1,5 +1,7 @@
 # Roadmap
 
+**Native stream gate (dev.17):** explicitly granted bounded regular-file input, immutable retained lines and strict UTF-8. [Contract and next acceptance criteria](docs/native-cli-stream.md). Next: checked native records/enums, vectors/maps, project-native builds, atomic output and cross-platform validation.
+
 **Native text gate (dev.16):** checked slicing/search/formatting and span reuse shipped as a separate opted-in ABI. Next: bounded native file/pipe input with strict Unicode and first-output/RSS measurements, then record/enum lowering, collections, project-native builds and cross-platform validation. [Acceptance criteria](docs/native-cli-text-v2.md).
 
 **Native CLI gate (dev.15):** validated UTF-8 argv, immutable text, checked parsing and line output now work for standalone native tools. Next candidates are streaming input and aggregate ownership; select one using a real file-processing benchmark and parity tests. Local project check/test/build landed in dev.14. [What works today](docs/native-cli-text.md).

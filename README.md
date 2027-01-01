@@ -1,5 +1,7 @@
 # Melloku — development candidate (unreleased)
 
+**Dev.17: native file-based utilities.** The opt-in `cli-stream-v1` ABI implements bounded buffered reads from one host-granted regular file. [Build the frame-log report](docs/native-cli-stream.md), with strict Unicode, stable retained strings and no ambient file access. Previous native formats and defaults are unchanged.
+
 **Dev.16: parse and format text in native tools.** The opt-in `cli-text-v2` ABI implements scalar-indexed slicing, substring search, concatenation and int/bool formatting. A [runnable log parser](docs/native-cli-text-v2.md) now analyzes actual fields. No default changes.
 
 **Dev.15: compile a small text CLI to a standalone native executable.** The [frame audit](docs/native-cli-text.md) accepts a Unicode clip label and durations, checks the frame budget and reports slow or rejected samples. Linux x64 verified. This is a bounded literal/argument ABI, not a native implementation of the whole text and record library.
